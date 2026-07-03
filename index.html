@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Banner Database Schema Explorer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest" defer></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              base: { 900: '#0f1117', 800: '#141722', 700: '#1a1d27', 600: '#1e2130', 500: '#2a2d3e', 400: '#353952', 300: '#4a4e68' },
+              txt: { 100: '#e2e8f0', 200: '#cbd5e1', 300: '#94a3b8', 400: '#64748b', 500: '#475569' },
+              mod: {
+                student: '#3b82f6', studentBg: 'rgba(59,130,246,0.1)', studentBorder: 'rgba(59,130,246,0.3)',
+                finance: '#22c55e', financeBg: 'rgba(34,197,94,0.1)', financeBorder: 'rgba(34,197,94,0.3)',
+                general: '#a855f7', generalBg: 'rgba(168,85,247,0.1)', generalBorder: 'rgba(168,85,247,0.3)',
+                finaid: '#f97316', finaidBg: 'rgba(249,115,22,0.1)', finaidBorder: 'rgba(249,115,22,0.3)',
+                hr: '#ef4444', hrBg: 'rgba(239,68,68,0.1)', hrBorder: 'rgba(239,68,68,0.3)',
+                ar: '#14b8a6', arBg: 'rgba(20,184,166,0.1)', arBorder: 'rgba(20,184,166,0.3)',
+                validation: '#6b7280', validationBg: 'rgba(107,114,128,0.1)', validationBorder: 'rgba(107,114,128,0.3)',
+                loans: '#f59e0b', loansBg: 'rgba(245,158,11,0.1)', loansBorder: 'rgba(245,158,11,0.3)',
+                advancement: '#ec4899', advancementBg: 'rgba(236,72,153,0.1)', advancementBorder: 'rgba(236,72,153,0.3)',
+                posctrl: '#06b6d4', posctrlBg: 'rgba(6,182,212,0.1)', posctrlBorder: 'rgba(6,182,212,0.3)'
+              },
+              highlight: '#fbbf24'
+            },
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+              mono: ['JetBrains Mono', 'monospace']
+            }
+          }
+        }
+      };
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      body { background: #0f1117; color: #e2e8f0; font-family: 'Inter', sans-serif; margin: 0; }
+      ::-webkit-scrollbar { width: 6px; height: 6px; }
+      ::-webkit-scrollbar-track { background: #141722; }
+      ::-webkit-scrollbar-thumb { background: #353952; border-radius: 3px; }
+      ::-webkit-scrollbar-thumb:hover { background: #4a4e68; }
+      .card-expand { max-height: 0; overflow: hidden; transition: max-height 0.4s cubic-bezier(0.4,0,0.2,1), opacity 0.3s ease; opacity: 0; }
+      .card-expand.open { max-height: 4000px; opacity: 1; }
+      .sidebar-btn { transition: all 0.2s ease; }
+      .sidebar-btn:hover { background: rgba(255,255,255,0.04); }
+      .sidebar-btn.active { background: rgba(255,255,255,0.06); }
+      .toast-anim { animation: toastIn 0.3s ease, toastOut 0.3s ease 1.4s forwards; }
+      @keyframes toastIn { from { transform: translateY(20px); opacity:0; } to { transform: translateY(0); opacity:1; } }
+      @keyframes toastOut { from { opacity:1; } to { opacity:0; transform: translateY(-10px); } }
+      .field-pill { transition: all 0.15s ease; }
+      .field-pill:hover { background: rgba(255,255,255,0.08); transform: translateY(-1px); }
+      .search-highlight { background: rgba(251,191,36,0.3); color: #fbbf24; border-radius: 2px; padding: 0 1px; }
+      .copy-icon { opacity: 0; transition: opacity 0.2s ease; }
+      .table-header:hover .copy-icon { opacity: 1; }
+      .pidm-chain-node { position: relative; }
+      .pidm-chain-node:not(:last-child)::after {
+        content: '→'; position: absolute; right: -20px; top: 50%; transform: translateY(-50%);
+        color: #64748b; font-size: 14px; font-weight: 600;
+      }
+      .stat-number { font-variant-numeric: tabular-nums; }
+      .top-tab { position: relative; padding: 10px 20px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; border: none; background: none; }
+      .top-tab::after { content:''; position:absolute; bottom:0; left:0; right:0; height:3px; border-radius:2px 2px 0 0; background:transparent; transition:background 0.2s; }
+      .top-tab.active-tab { color: #e2e8f0; }
+      .top-tab.active-tab::after { background: #3b82f6; }
+      .top-tab:not(.active-tab) { color: #64748b; }
+      .top-tab:hover:not(.active-tab) { color: #94a3b8; }
+      .method-badge { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; padding:3px 8px; border-radius:4px; color:#fff; display:inline-block; min-width:52px; text-align:center; }
+      .method-get { background: #22c55e; }
+      .method-post { background: #3b82f6; }
+      .method-put { background: #f97316; }
+      .method-delete { background: #ef4444; }
+      .method-qapi { background: #a855f7; }
+      .release-badge { font-family:'Inter',sans-serif; font-size:10px; font-weight:600; padding:2px 7px; border-radius:4px; display:inline-block; text-transform:uppercase; letter-spacing:0.5px; }
+      .release-ga { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
+      .release-beta { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
+      .release-preview { background: rgba(168,85,247,0.15); color: #c084fc; border: 1px solid rgba(168,85,247,0.3); }
+      .json-key { color: #7dd3fc; }
+      .json-string { color: #86efac; }
+      .json-number { color: #fbbf24; }
+      .json-bool { color: #f472b6; }
+      .json-null { color: #f472b6; }
+      .api-card { border: 1px solid #2a2d3e; border-radius: 12px; background: #1a1d27; transition: border-color 0.2s; }
+      .api-card:hover { border-color: #353952; }
+      .api-sidebar-btn { transition: all 0.2s ease; cursor: pointer; }
+      .api-sidebar-btn:hover { background: rgba(255,255,255,0.04); }
+      .api-sidebar-btn.active { background: rgba(255,255,255,0.06); border-left: 3px solid #3b82f6; padding-left: 9px; }
+      .code-block { background: #0f1117; border: 1px solid #2a2d3e; border-radius: 8px; padding: 12px 16px; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.6; overflow-x: auto; white-space: pre; }
+      .official-badge { font-size: 10px; font-weight: 600; color: #4ade80; background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.25); padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+      @media (max-width: 767px) {
+        .pidm-chain-node:not(:last-child)::after { display: none; }
+      }
+    </style>
+</head>
+<body data-id="0" class="min-h-screen flex flex-col">
+    <app-icon data-id="1" hidden data-icon="database" data-palette="Blue"></app-icon>
+
+    <!-- NAVBAR -->
+    <nav data-id="2" id="navbar-main" class="sticky top-0 z-50 bg-base-800/95 backdrop-blur-sm border-b border-base-500/50 px-4 md:px-6 py-3">
+      <div data-id="3" class="flex items-center justify-between gap-3 flex-wrap md:flex-nowrap">
+        <div data-id="4" class="flex items-center gap-2 shrink-0">
+          <span data-id="5" class="text-xl">🏛️</span>
+          <h1 data-id="6" class="font-mono text-base md:text-lg font-bold text-txt-100 whitespace-nowrap">Banner DB Explorer</h1>
+        </div>
+        <button data-id="7" id="mobile-sidebar-btn" class="md:hidden p-2 rounded-lg hover:bg-base-600 min-h-[44px] min-w-[44px] flex items-center justify-center">
+          <i data-id="8" data-lucide="panel-left" class="w-5 h-5 text-txt-300"></i>
+        </button>
+        <div data-id="9" class="w-full md:w-auto md:flex-1 md:max-w-lg order-last md:order-none">
+          <div data-id="10" class="relative">
+            <i data-id="11" data-lucide="search" class="w-4 h-4 text-txt-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input data-id="12" id="global-search" type="text" placeholder="Search tables, fields & endpoints…" class="w-full bg-base-600 text-txt-100 text-sm rounded-lg pl-10 pr-4 py-2.5 border border-base-500 focus:border-mod-student focus:outline-none focus:ring-1 focus:ring-mod-student/40 placeholder:text-txt-500 transition-colors" />
+          </div>
+        </div>
+        <div data-id="13" class="hidden md:flex items-center gap-5 shrink-0">
+          <div data-id="14" class="text-center">
+            <div data-id="15" id="stat-tables" class="stat-number text-lg font-bold text-txt-100">0</div>
+            <div data-id="16" class="text-[10px] uppercase tracking-wider text-txt-400 font-medium">Tables</div>
+          </div>
+          <div data-id="17" class="w-px h-8 bg-base-500/50"></div>
+          <div data-id="18" class="text-center">
+            <div data-id="19" id="stat-fields" class="stat-number text-lg font-bold text-txt-100">0</div>
+            <div data-id="20" class="text-[10px] uppercase tracking-wider text-txt-400 font-medium">Fields</div>
+          </div>
+          <div data-id="21" class="w-px h-8 bg-base-500/50"></div>
+          <div data-id="22" class="text-center">
+            <div data-id="23" id="stat-modules" class="stat-number text-lg font-bold text-txt-100">0</div>
+            <div data-id="24" class="text-[10px] uppercase tracking-wider text-txt-400 font-medium">Modules</div>
+          </div>
+          <div data-id="25" class="w-px h-8 bg-base-500/50"></div>
+          <div data-id="26" class="text-center">
+            <div data-id="27" id="stat-apis" class="stat-number text-lg font-bold text-txt-100">0</div>
+            <div data-id="28" class="text-[10px] uppercase tracking-wider text-txt-400 font-medium">APIs</div>
+          </div>
+          <div data-id="29" class="w-px h-8 bg-base-500/50"></div>
+          <div data-id="30" class="flex flex-col items-end gap-0.5">
+            <span data-id="31" class="text-[10px] font-mono text-txt-500 leading-tight">Banner 9.x | Oracle</span>
+            <span data-id="32" class="text-[9px] text-txt-500 leading-tight">Sourced: Ellucian Customer Center</span>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <!-- TOP TAB BAR -->
+    <div data-id="33" id="top-tab-bar" class="bg-base-800 border-b border-base-500/50 px-4 md:px-6 flex gap-0">
+      <button data-id="34" class="top-tab active-tab min-h-[44px]" data-top-tab="schema">
+        <span data-id="35" class="flex items-center gap-2"><i data-id="36" data-lucide="database" class="w-4 h-4"></i> DB Schema</span>
+      </button>
+      <button data-id="37" class="top-tab min-h-[44px]" data-top-tab="api">
+        <span data-id="38" class="flex items-center gap-2"><i data-id="39" data-lucide="globe" class="w-4 h-4"></i> API Explorer</span>
+      </button>
+    </div>
+
+    <!-- ========== SCHEMA VIEW ========== -->
+    <div data-id="40" id="view-schema" class="flex flex-1 overflow-hidden">
+      <aside data-id="41" id="sidebar-panel" class="hidden md:flex flex-col w-60 shrink-0 bg-base-800 border-r border-base-500/50 overflow-y-auto">
+        <div data-id="42" class="p-4">
+          <h2 data-id="43" class="text-[10px] uppercase tracking-widest text-txt-500 font-semibold mb-3 px-2">Modules</h2>
+          <div data-id="44" id="sidebar-filters" class="flex flex-col gap-1"></div>
+        </div>
+      </aside>
+      <div data-id="45" id="mobile-sidebar-overlay" class="hidden fixed inset-0 z-40">
+        <div data-id="46" class="absolute inset-0 bg-black/60" id="mobile-sidebar-backdrop"></div>
+        <aside data-id="47" class="absolute left-0 top-0 bottom-0 w-72 bg-base-800 border-r border-base-500/50 overflow-y-auto p-4 pt-3 z-50">
+          <div data-id="48" class="flex items-center justify-between mb-4">
+            <h2 data-id="49" class="text-xs uppercase tracking-widest text-txt-500 font-semibold px-2">Modules</h2>
+            <button data-id="50" id="mobile-sidebar-close" class="p-2 rounded-lg hover:bg-base-600 min-h-[44px] min-w-[44px] flex items-center justify-center">
+              <i data-id="51" data-lucide="x" class="w-5 h-5 text-txt-300"></i>
+            </button>
+          </div>
+          <div data-id="52" class="flex items-center gap-4 mb-4 px-2 flex-wrap">
+            <div data-id="53" class="text-center"><div data-id="54" id="stat-tables-m" class="stat-number text-sm font-bold text-txt-100">0</div><div data-id="55" class="text-[9px] uppercase tracking-wider text-txt-400">Tables</div></div>
+            <div data-id="56" class="text-center"><div data-id="57" id="stat-fields-m" class="stat-number text-sm font-bold text-txt-100">0</div><div data-id="58" class="text-[9px] uppercase tracking-wider text-txt-400">Fields</div></div>
+            <div data-id="59" class="text-center"><div data-id="60" id="stat-modules-m" class="stat-number text-sm font-bold text-txt-100">0</div><div data-id="61" class="text-[9px] uppercase tracking-wider text-txt-400">Modules</div></div>
+            <div data-id="62" class="text-center"><div data-id="63" id="stat-apis-m" class="stat-number text-sm font-bold text-txt-100">0</div><div data-id="64" class="text-[9px] uppercase tracking-wider text-txt-400">APIs</div></div>
+          </div>
+          <div data-id="65" id="sidebar-filters-mobile" class="flex flex-col gap-1"></div>
+        </aside>
+      </div>
+
+      <main data-id="66" class="flex-1 overflow-y-auto p-4 md:p-6">
+        <div data-id="67" id="pidm-panel" class="mb-6 bg-base-700 border border-base-500/60 rounded-xl overflow-hidden">
+          <button data-id="68" id="pidm-toggle" class="w-full flex items-center justify-between p-4 text-left hover:bg-base-600/50 transition-colors min-h-[44px]">
+            <div data-id="69" class="flex items-center gap-2"><i data-id="70" data-lucide="key-round" class="w-4 h-4 text-mod-student"></i><span data-id="71" class="font-semibold text-sm text-txt-100">PIDM Universal Join Key Reference</span></div>
+            <i data-id="72" data-lucide="chevron-down" class="w-4 h-4 text-txt-400 transition-transform" id="pidm-chevron"></i>
+          </button>
+          <div data-id="73" id="pidm-content" class="card-expand">
+            <div data-id="74" class="px-4 pb-4 pt-1">
+              <p data-id="75" class="text-xs text-txt-400 mb-3">PIDM (Person Identification Master) is the universal surrogate key linking all person-related records across every Banner module.</p>
+              <div data-id="76" class="flex flex-wrap items-center gap-x-7 gap-y-2 justify-center md:justify-start">
+                <span data-id="77" class="pidm-chain-node bg-mod-studentBg border border-mod-studentBorder text-mod-student font-mono text-xs px-3 py-1.5 rounded-lg">SPRIDEN</span>
+                <span data-id="78" class="pidm-chain-node bg-mod-studentBg border border-mod-studentBorder text-mod-student font-mono text-xs px-3 py-1.5 rounded-lg">SGBSTDN</span>
+                <span data-id="79" class="pidm-chain-node bg-mod-studentBg border border-mod-studentBorder text-mod-student font-mono text-xs px-3 py-1.5 rounded-lg">SFRSTCR</span>
+                <span data-id="80" class="pidm-chain-node bg-mod-studentBg border border-mod-studentBorder text-mod-student font-mono text-xs px-3 py-1.5 rounded-lg">SHRTCKG</span>
+                <span data-id="81" class="pidm-chain-node bg-mod-finaidBg border border-mod-finaidBorder text-mod-finaid font-mono text-xs px-3 py-1.5 rounded-lg">RPRAWRD</span>
+                <span data-id="82" class="pidm-chain-node bg-mod-loansBg border border-mod-loansBorder text-mod-loans font-mono text-xs px-3 py-1.5 rounded-lg">RLRDLOR</span>
+                <span data-id="83" class="pidm-chain-node bg-mod-hrBg border border-mod-hrBorder text-mod-hr font-mono text-xs px-3 py-1.5 rounded-lg">PEBEMPL</span>
+                <span data-id="84" class="pidm-chain-node bg-mod-generalBg border border-mod-generalBorder text-mod-general font-mono text-xs px-3 py-1.5 rounded-lg">GOREMAL</span>
+                <span data-id="85" class="pidm-chain-node bg-mod-arBg border border-mod-arBorder text-mod-ar font-mono text-xs px-3 py-1.5 rounded-lg">TBRACCD</span>
+                <span data-id="86" class="pidm-chain-node bg-mod-advancementBg border border-mod-advancementBorder text-mod-advancement font-mono text-xs px-3 py-1.5 rounded-lg">AGBCONS</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div data-id="87" id="results-summary" class="mb-4 text-sm text-txt-400 hidden">Showing <span data-id="88" id="results-count" class="font-semibold text-txt-200">0</span> tables</div>
+        <div data-id="89" id="cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+        <div data-id="90" id="empty-state" class="hidden flex-col items-center justify-center py-20 text-center">
+          <i data-id="91" data-lucide="search-x" class="w-12 h-12 text-txt-500 mb-4"></i>
+          <p data-id="92" class="text-txt-300 font-medium">No tables match your search</p>
+          <p data-id="93" class="text-txt-500 text-sm mt-1">Try a different search term or module filter</p>
+        </div>
+        <div data-id="94" id="naming-panel" class="mt-8 bg-base-700 border border-base-500/60 rounded-xl overflow-hidden">
+          <button data-id="95" id="naming-toggle" class="w-full flex items-center justify-between p-4 text-left hover:bg-base-600/50 transition-colors min-h-[44px]">
+            <div data-id="96" class="flex items-center gap-2"><i data-id="97" data-lucide="book-open" class="w-4 h-4 text-mod-general"></i><span data-id="98" class="font-semibold text-sm text-txt-100">7-Character Naming Convention</span></div>
+            <i data-id="99" data-lucide="chevron-down" class="w-4 h-4 text-txt-400 transition-transform" id="naming-chevron"></i>
+          </button>
+          <div data-id="100" id="naming-content" class="card-expand">
+            <div data-id="101" class="px-4 pb-5 pt-1">
+              <p data-id="102" class="text-xs text-txt-400 mb-4">Banner tables follow a 7-character naming convention: <span data-id="103" class="font-mono text-txt-200">XYYZZZZZ</span></p>
+              <div data-id="104" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                <div data-id="105" class="bg-base-800 rounded-lg p-3 border border-base-500/40">
+                  <div data-id="106" class="font-mono text-mod-student font-bold text-lg mb-1">Pos 1</div>
+                  <div data-id="107" class="text-[11px] font-semibold text-txt-200 uppercase tracking-wide mb-1">System</div>
+                  <div data-id="108" class="text-xs text-txt-400 space-y-0.5">
+                    <div data-id="109"><span data-id="110" class="font-mono text-txt-200">S</span> = Student</div>
+                    <div data-id="111"><span data-id="112" class="font-mono text-txt-200">F</span> = Finance</div>
+                    <div data-id="113"><span data-id="114" class="font-mono text-txt-200">G</span> = General</div>
+                    <div data-id="115"><span data-id="116" class="font-mono text-txt-200">R</span> = Fin Aid</div>
+                    <div data-id="117"><span data-id="118" class="font-mono text-txt-200">P/N</span> = HR/Pay</div>
+                    <div data-id="119"><span data-id="120" class="font-mono text-txt-200">T</span> = AR</div>
+                    <div data-id="121"><span data-id="122" class="font-mono text-txt-200">A</span> = Advancement</div>
+                  </div>
+                </div>
+                <div data-id="123" class="bg-base-800 rounded-lg p-3 border border-base-500/40">
+                  <div data-id="124" class="font-mono text-mod-finance font-bold text-lg mb-1">Pos 2</div>
+                  <div data-id="125" class="text-[11px] font-semibold text-txt-200 uppercase tracking-wide mb-1">Module Area</div>
+                  <div data-id="126" class="text-xs text-txt-400 space-y-0.5">
+                    <div data-id="127"><span data-id="128" class="font-mono text-txt-200">P</span> = Person</div>
+                    <div data-id="129"><span data-id="130" class="font-mono text-txt-200">G</span> = General Student</div>
+                    <div data-id="131"><span data-id="132" class="font-mono text-txt-200">F</span> = Registration</div>
+                    <div data-id="133"><span data-id="134" class="font-mono text-txt-200">H</span> = History</div>
+                    <div data-id="135"><span data-id="136" class="font-mono text-txt-200">C</span> = Course</div>
+                    <div data-id="137"><span data-id="138" class="font-mono text-txt-200">A</span> = Admissions</div>
+                    <div data-id="139"><span data-id="140" class="font-mono text-txt-200">T</span> = Validation</div>
+                    <div data-id="141"><span data-id="142" class="font-mono text-txt-200">L</span> = Loans</div>
+                  </div>
+                </div>
+                <div data-id="143" class="bg-base-800 rounded-lg p-3 border border-base-500/40">
+                  <div data-id="144" class="font-mono text-mod-general font-bold text-lg mb-1">Pos 3</div>
+                  <div data-id="145" class="text-[11px] font-semibold text-txt-200 uppercase tracking-wide mb-1">Object Type</div>
+                  <div data-id="146" class="text-xs text-txt-400 space-y-0.5">
+                    <div data-id="147"><span data-id="148" class="font-mono text-txt-200">B</span> = Base Table</div>
+                    <div data-id="149"><span data-id="150" class="font-mono text-txt-200">R</span> = Repeating Table</div>
+                    <div data-id="151"><span data-id="152" class="font-mono text-txt-200">V</span> = View</div>
+                    <div data-id="153"><span data-id="154" class="font-mono text-txt-200">T</span> = Temp Table</div>
+                  </div>
+                </div>
+                <div data-id="155" class="bg-base-800 rounded-lg p-3 border border-base-500/40">
+                  <div data-id="156" class="font-mono text-mod-finaid font-bold text-lg mb-1">Pos 4–7</div>
+                  <div data-id="157" class="text-[11px] font-semibold text-txt-200 uppercase tracking-wide mb-1">Topic</div>
+                  <div data-id="158" class="text-xs text-txt-400 space-y-0.5">
+                    <div data-id="159"><span data-id="160" class="font-mono text-txt-200">IDEN</span> = Identification</div>
+                    <div data-id="161"><span data-id="162" class="font-mono text-txt-200">PERS</span> = Person</div>
+                    <div data-id="163"><span data-id="164" class="font-mono text-txt-200">STDN</span> = Student</div>
+                    <div data-id="165"><span data-id="166" class="font-mono text-txt-200">SECT</span> = Section</div>
+                    <div data-id="167"><span data-id="168" class="font-mono text-txt-200">CRSE</span> = Course</div>
+                    <div data-id="169"><span data-id="170" class="font-mono text-txt-200">TRND</span> = Transaction</div>
+                    <div data-id="171"><span data-id="172" class="font-mono text-txt-200">DLOR</span> = Direct Loan Orig</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- ========== API EXPLORER VIEW ========== -->
+    <div data-id="173" id="view-api" class="flex flex-1 overflow-hidden" style="display:none;">
+      <aside data-id="174" id="api-sidebar" class="hidden md:flex flex-col w-60 shrink-0 bg-base-800 border-r border-base-500/50 overflow-y-auto">
+        <div data-id="175" class="p-4">
+          <h2 data-id="176" class="text-[10px] uppercase tracking-widest text-txt-500 font-semibold mb-3 px-2">API Categories</h2>
+          <div data-id="177" id="api-sidebar-filters" class="flex flex-col gap-1"></div>
+        </div>
+      </aside>
+      <main data-id="178" id="api-main" class="flex-1 overflow-y-auto p-4 md:p-6">
+        <div data-id="179" class="mb-5">
+          <h2 data-id="180" id="api-category-title" class="text-lg font-bold text-txt-100 mb-1">Person & Identity</h2>
+          <p data-id="181" id="api-category-desc" class="text-sm text-txt-400">Ellucian Ethos REST API endpoints for person and identity management</p>
+        </div>
+        <div data-id="182" class="mb-4 text-sm text-txt-400">
+          <span data-id="183" id="api-results-count" class="font-semibold text-txt-200">0</span> endpoints
+        </div>
+        <div data-id="184" id="api-cards" class="flex flex-col gap-4"></div>
+        <div data-id="185" id="api-empty" class="hidden flex-col items-center justify-center py-20 text-center">
+          <i data-id="186" data-lucide="search-x" class="w-12 h-12 text-txt-500 mb-4"></i>
+          <p data-id="187" class="text-txt-300 font-medium">No endpoints match your search</p>
+        </div>
+      </main>
+    </div>
+
+    <div data-id="188" id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2"></div>
+
+    <footer data-id="189" class="bg-base-800 border-t border-base-500/50 py-4 text-center">
+      <p data-id="190" class="text-xs text-txt-500">Made by Copilot</p>
+    </footer>
+
+    <script>
+    if (typeof lucide !== "undefined" && typeof lucide.createIcons === "function") {
+      lucide.createIcons();
+    }
+
+    // ==================== DATA ====================
+    const MODULES = [
+      { key: 'all', label: 'All Tables', icon: 'layers', color: '#e2e8f0', bg: 'rgba(226,232,240,0.06)', border: 'rgba(226,232,240,0.15)' },
+      { key: 'student', label: 'Student', icon: 'graduation-cap', color: '#3b82f6', bg: 'rgba(59,130,246,0.1)', border: 'rgba(59,130,246,0.3)' },
+      { key: 'finance', label: 'Finance', icon: 'landmark', color: '#22c55e', bg: 'rgba(34,197,94,0.1)', border: 'rgba(34,197,94,0.3)' },
+      { key: 'general', label: 'General', icon: 'settings', color: '#a855f7', bg: 'rgba(168,85,247,0.1)', border: 'rgba(168,85,247,0.3)' },
+      { key: 'finaid', label: 'Financial Aid', icon: 'hand-coins', color: '#f97316', bg: 'rgba(249,115,22,0.1)', border: 'rgba(249,115,22,0.3)' },
+      { key: 'loans', label: 'Loans', icon: 'banknote', color: '#f59e0b', bg: 'rgba(245,158,11,0.1)', border: 'rgba(245,158,11,0.3)' },
+      { key: 'hr', label: 'HR / Payroll', icon: 'briefcase', color: '#ef4444', bg: 'rgba(239,68,68,0.1)', border: 'rgba(239,68,68,0.3)' },
+      { key: 'ar', label: 'Accounts Receivable', icon: 'receipt', color: '#14b8a6', bg: 'rgba(20,184,166,0.1)', border: 'rgba(20,184,166,0.3)' },
+      { key: 'validation', label: 'Validation Tables', icon: 'check-circle', color: '#6b7280', bg: 'rgba(107,114,128,0.1)', border: 'rgba(107,114,128,0.3)' },
+      { key: 'advancement', label: 'Advancement/Alumni', icon: 'heart', color: '#ec4899', bg: 'rgba(236,72,153,0.1)', border: 'rgba(236,72,153,0.3)' },
+      { key: 'posctrl', label: 'Position Control', icon: 'users', color: '#06b6d4', bg: 'rgba(6,182,212,0.1)', border: 'rgba(6,182,212,0.3)' }
+    ];
+
+    // Official source flag for new/corrected tables
+    const OFFICIAL_TABLES = new Set([
+      'RLRDLOR','RLRDLDD','RLADBOR','RLRALGR','RLRTLOG','RLOREFR','RLRSTMP',
+      'RFRASPC','RFRBASE','RFRBCMP','ROBINST','RORACYR','RPRCSPE','RCRTREQ','RCRAPP5','RCRAPP6','RCRATYP','RCRMHST','RPRBUDG','RPRLAPP','RORSTDV','RORCMNT','RPRAWST','RJBWFND','RERCPAY','RCRNAID',
+      'SHRTGPA','SHRGRDE','SHRATTR','SHBTATC','STVSSTS','STVASTD','SFRFAUD','SFRENSP','SRRSRIN','SARWLST','SOBAPOS','SMRPRGM','SSASECT','SSBXLST','SSRXLST','SCRRARE','SCRLEVL','SSRRSTS','SLBRDEF','STVBLDG','STVPTRM','STVGMOD','SCBDESC','SCRSYLN',
+      'GOBSDAM','GORCOMM','GTVEMAL','GTVATYP','GTVTELE','GORPAUD','GTVVTYP','STVCITZ','GORDMGR',
+      'PPREXTR','PHRHDED','PERADDR','PERTELE','NBAJOBS','NBRJPDF','PTRBDPR','PEBEMPL_V','PTVECLS','PTVDEPT','PTRELIN','PTRLHST',
+      'FTMCOAS','FGBJVCD','FOBAPPD','FTMACCT','FTMORGN','FGBENCB','FGBOENCB','FFBDETL','FPRREQD','FPRPODL','FABINVD','FGBRCVH','FGBRCVD','FTVLOCN','FTVACTV',
+      'TBRCPAY','TBRPLAN','TBRSPON','TTVEXPT','TBRACPF',
+      'AGBCONS','AGRGIFT','AGBPLDG','AGRCMEM','AGBEVENT','AGBATTR',
+      'NBRPLBD','NBREPSC','NTRPCLS','NTVECLS','NBBWRKD'
+    ]);
+
+    const TABLES = [
+      // ===== STUDENT =====
+      {name:'SPRIDEN',desc:'Person Identification (Repeating)',module:'student',schema:'SATURN',fields:['SPRIDEN_PIDM','SPRIDEN_ID','SPRIDEN_LAST_NAME','SPRIDEN_FIRST_NAME','SPRIDEN_MI','SPRIDEN_CHANGE_IND','SPRIDEN_ENTITY_IND','SPRIDEN_SEARCH_LAST_NAME','SPRIDEN_ACTIVITY_DATE','SPRIDEN_USER','SPRIDEN_DATA_ORIGIN','SPRIDEN_SURROGATE_ID','SPRIDEN_GUID','SPRIDEN_VERSION']},
+      {name:'SPBPERS',desc:'Person Base Record',module:'student',schema:'SATURN',fields:['SPBPERS_PIDM','SPBPERS_SSN','SPBPERS_BIRTH_DATE','SPBPERS_SEX','SPBPERS_DEAD_IND','SPBPERS_ETHN_CDE','SPBPERS_CITZ_CODE','SPBPERS_LGCY_CODE','SPBPERS_CONFID_IND','SPBPERS_DEAD_DATE','SPBPERS_PREF_FIRST_NAME','SPBPERS_NAME_PREFIX','SPBPERS_NAME_SUFFIX']},
+      {name:'SPRAMUL',desc:'Address (Multiple)',module:'student',schema:'SATURN',fields:['SPRAMUL_PIDM','SPRAMUL_ATYP_CODE','SPRAMUL_SEQNO','SPRAMUL_STREET_LINE1','SPRAMUL_STREET_LINE2','SPRAMUL_STREET_LINE3','SPRAMUL_CITY','SPRAMUL_STAT_CODE','SPRAMUL_ZIP','SPRAMUL_NATN_CODE','SPRAMUL_FROM_DATE','SPRAMUL_TO_DATE','SPRAMUL_STATUS_IND','SPRAMUL_ACTIVITY_DATE']},
+      {name:'SPATELE',desc:'Telephone Numbers',module:'student',schema:'SATURN',fields:['SPATELE_PIDM','SPATELE_TELE_CODE','SPATELE_AREA_CODE','SPATELE_PHONE_NUMBER','SPATELE_PHONE_EXTENSION','SPATELE_PRIMARY_IND','SPATELE_ACTIVITY_DATE','SPATELE_SEQNO']},
+      {name:'SGBSTDN',desc:'Student Base (Per Term)',module:'student',schema:'SATURN',fields:['SGBSTDN_PIDM','SGBSTDN_TERM_CODE_EFF','SGBSTDN_STST_CODE','SGBSTDN_LEVL_CODE','SGBSTDN_COLL_CODE_1','SGBSTDN_DEGC_CODE_1','SGBSTDN_MAJR_CODE_1','SGBSTDN_MAJR_CODE_MINR_1','SGBSTDN_MAJR_CODE_CONC_1','SGBSTDN_PROGRAM_1','SGBSTDN_FULL_PART_IND','SGBSTDN_ADVR_PIDM','SGBSTDN_EGOL_CODE','SGBSTDN_PRIM_ROLL_IND','SGBSTDN_SURROGATE_ID','SGBSTDN_GUID','SGBSTDN_ACTIVITY_DATE','SGBSTDN_USER','SGBSTDN_DATA_ORIGIN']},
+      {name:'SGRADVR',desc:'Student Advisor Assignment',module:'student',schema:'SATURN',fields:['SGRADVR_PIDM','SGRADVR_TERM_CODE_EFF','SGRADVR_ADVR_PIDM','SGRADVR_PRIM_IND','SGRADVR_ACTIVITY_DATE']},
+      {name:'SFBETRM',desc:'Student Enrollment Term Base',module:'student',schema:'SATURN',fields:['SFBETRM_PIDM','SFBETRM_TERM_CODE','SFBETRM_TMST_CODE','SFBETRM_ACTIVITY_DATE','SFBETRM_USER','SFBETRM_SURROGATE_ID']},
+      {name:'SFRSTCR',desc:'Student Registration',module:'student',schema:'SATURN',fields:['SFRSTCR_PIDM','SFRSTCR_TERM_CODE','SFRSTCR_CRN','SFRSTCR_RSTS_CODE','SFRSTCR_GRDE_CODE','SFRSTCR_CREDIT_HR','SFRSTCR_BILL_HR','SFRSTCR_ACTIVITY_DATE','SFRSTCR_RSTS_DATE','SFRSTCR_PTRM_CODE','SFRSTCR_LEVL_CODE','SFRSTCR_GMOD_CODE']},
+      {name:'SFRSTCA',desc:'Registration Actions',module:'student',schema:'SATURN',fields:['SFRSTCA_PIDM','SFRSTCA_TERM_CODE','SFRSTCA_CRN','SFRSTCA_RSTS_CODE','SFRSTCA_SEQ_NO','SFRSTCA_ACTIVITY_DATE','SFRSTCA_USER']},
+      {name:'SHRTCKG',desc:'Student Grades',module:'student',schema:'SATURN',fields:['SHRTCKG_PIDM','SHRTCKG_TERM_CODE','SHRTCKG_SEQ_NO','SHRTCKG_GRDE_CODE_FINAL','SHRTCKG_CREDIT_HOURS','SHRTCKG_QUALITY_POINTS','SHRTCKG_ACTIVITY_DATE','SHRTCKG_GRDE_CODE_MID','SHRTCKG_INCMP_FINAL_GRDE','SHRTCKG_INCMP_FINAL_DATE']},
+      {name:'SHRTCKN',desc:'Student Enrollment Grade Link',module:'student',schema:'SATURN',fields:['SHRTCKN_PIDM','SHRTCKN_TERM_CODE','SHRTCKN_CRN','SHRTCKN_SEQ_NO','SHRTCKN_ACTIVITY_DATE']},
+      {name:'SHRDGMR',desc:'Degree/Graduation Master',module:'student',schema:'SATURN',fields:['SHRDGMR_PIDM','SHRDGMR_TERM_CODE_GRAD','SHRDGMR_DEGC_CODE','SHRDGMR_MAJR_CODE_1','SHRDGMR_COLL_CODE','SHRDGMR_DEGS_CODE','SHRDGMR_GRAD_DATE','SHRDGMR_PROGRAM','SHRDGMR_SEQ_NO','SHRDGMR_LEVL_CODE','SHRDGMR_SBGI_CODE']},
+      {name:'SHRTRAM',desc:'Transfer Credit Master',module:'student',schema:'SATURN',fields:['SHRTRAM_PIDM','SHRTRAM_SEQNO','SHRTRAM_SBGI_CODE','SHRTRAM_HOURS_EARNED','SHRTRAM_TERM_CODE_ENTRY','SHRTRAM_ACTIVITY_DATE']},
+      {name:'SCBCRSE',desc:'Course Base',module:'student',schema:'SATURN',fields:['SCBCRSE_SUBJ_CODE','SCBCRSE_CRSE_NUMB','SCBCRSE_EFF_TERM','SCBCRSE_TITLE','SCBCRSE_CREDIT_HR_LOW','SCBCRSE_CREDIT_HR_HIGH','SCBCRSE_COLL_CODE','SCBCRSE_DEPT_CODE','SCBCRSE_LEVL_CODE','SCBCRSE_CSTA_CODE','SCBCRSE_BILL_HR_LOW','SCBCRSE_BILL_HR_HIGH','SCBCRSE_CONT_HR_LOW','SCBCRSE_CONT_HR_HIGH','SCBCRSE_DATA_ORIGIN']},
+      {name:'SCBCRKY',desc:'Course Key',module:'student',schema:'SATURN',fields:['SCBCRKY_SUBJ_CODE','SCBCRKY_CRSE_NUMB','SCBCRKY_EFF_TERM','SCBCRKY_ACTIVITY_DATE']},
+      {name:'SCRATTR',desc:'Course Attributes',module:'student',schema:'SATURN',fields:['SCRATTR_SUBJ_CODE','SCRATTR_CRSE_NUMB','SCRATTR_EFF_TERM','SCRATTR_ATTR_CODE','SCRATTR_ACTIVITY_DATE']},
+      {name:'SSBSECT',desc:'Schedule Section Base',module:'student',schema:'SATURN',fields:['SSBSECT_TERM_CODE','SSBSECT_CRN','SSBSECT_SUBJ_CODE','SSBSECT_CRSE_NUMB','SSBSECT_SEQ_NUMB','SSBSECT_SCHD_CODE','SSBSECT_CAMP_CODE','SSBSECT_ENRL','SSBSECT_SEATS_AVAIL','SSBSECT_MAX_ENRL','SSBSECT_INSM_CODE','SSBSECT_PTRM_CODE','SSBSECT_CRSE_TITLE','SSBSECT_WAIT_COUNT','SSBSECT_WAIT_CAPACITY','SSBSECT_ACTIVITY_DATE']},
+      {name:'SSBDESC',desc:'Section Description',module:'student',schema:'SATURN',fields:['SSBDESC_TERM_CODE','SSBDESC_CRN','SSBDESC_TEXT_NARRATIVE','SSBDESC_ACTIVITY_DATE']},
+      {name:'SSRMEET',desc:'Section Meeting Schedule',module:'student',schema:'SATURN',fields:['SSRMEET_TERM_CODE','SSRMEET_CRN','SSRMEET_BLDG_CODE','SSRMEET_ROOM_CODE','SSRMEET_BEGIN_TIME','SSRMEET_END_TIME','SSRMEET_MON_DAY','SSRMEET_TUE_DAY','SSRMEET_WED_DAY','SSRMEET_THU_DAY','SSRMEET_FRI_DAY','SSRMEET_SAT_DAY','SSRMEET_SUN_DAY','SSRMEET_START_DATE','SSRMEET_END_DATE','SSRMEET_ACTIVITY_DATE']},
+      {name:'SIRASGN',desc:'Faculty Section Assignment',module:'student',schema:'SATURN',fields:['SIRASGN_TERM_CODE','SIRASGN_CRN','SIRASGN_PIDM','SIRASGN_PRIM_IND','SIRASGN_PERCENT_RESPONSE','SIRASGN_PERCENT_SESSION','SIRASGN_ACTIVITY_DATE']},
+      {name:'SIBINST',desc:'Instructor Base',module:'student',schema:'SATURN',fields:['SIBINST_PIDM','SIBINST_TERM_CODE_EFF','SIBINST_DEPT_CODE','SIBINST_FCNT_CODE','SIBINST_FCST_CODE','SIBINST_ACTIVITY_DATE']},
+      {name:'SARADAP',desc:'Admissions Application',module:'student',schema:'SATURN',fields:['SARADAP_PIDM','SARADAP_TERM_CODE_ENTRY','SARADAP_APPL_NO','SARADAP_ADMT_CODE','SARADAP_APST_CODE','SARADAP_MAJR_CODE_1','SARADAP_COLL_CODE_1','SARADAP_LEVL_CODE','SARADAP_ACTIVITY_DATE','SARADAP_APPL_DATE','SARADAP_PROGRAM_1']},
+      {name:'SARAPPD',desc:'Admissions Application Decision',module:'student',schema:'SATURN',fields:['SARAPPD_PIDM','SARAPPD_TERM_CODE_ENTRY','SARAPPD_APPL_NO','SARAPPD_APDC_CODE','SARAPPD_ACTIVITY_DATE','SARAPPD_APDC_DATE']},
+      {name:'SORCMJR',desc:'Application Major/Curriculum',module:'student',schema:'SATURN',fields:['SORCMJR_PIDM','SORCMJR_TERM_CODE','SORCMJR_APPL_NO','SORCMJR_MAJR_CODE','SORCMJR_LEVL_CODE','SORCMJR_ACTIVITY_DATE']},
+      {name:'SORRTRM',desc:'Online Registration Term',module:'student',schema:'SATURN',fields:['SORRTRM_TERM_CODE','SORRTRM_BEGIN_DATE','SORRTRM_END_DATE','SORRTRM_LEVL_CODE','SORRTRM_ACTIVITY_DATE']},
+      {name:'SORHSCH',desc:'High School Information',module:'student',schema:'SATURN',fields:['SORHSCH_PIDM','SORHSCH_SBGI_CODE','SORHSCH_GRADUATION_DATE','SORHSCH_CLASS_RANK','SORHSCH_CLASS_SIZE','SORHSCH_GPA','SORHSCH_ACTIVITY_DATE','SORHSCH_SEQNO']},
+      {name:'SORTEST',desc:'Test Score Information',module:'student',schema:'SATURN',fields:['SORTEST_PIDM','SORTEST_TESC_CODE','SORTEST_TEST_DATE','SORTEST_TEST_SCORE','SORTEST_TESC_COMP','SORTEST_ACTIVITY_DATE','SORTEST_SEQNO','SORTEST_EQUIV_IND']},
+      {name:'SORLCUR',desc:'Learner Curriculum',module:'student',schema:'SATURN',fields:['SORLCUR_PIDM','SORLCUR_KEY_SEQNO','SORLCUR_LMOD_CODE','SORLCUR_TERM_CODE_EFF','SORLCUR_PROGRAM','SORLCUR_LEVL_CODE','SORLCUR_COLL_CODE','SORLCUR_DEGC_CODE','SORLCUR_MAJR_CODE_1','SORLCUR_DEPT_CODE','SORLCUR_PRIM_ROLL_IND','SORLCUR_ACTIVITY_DATE']},
+      {name:'SOBTERM',desc:'Term Control Table',module:'student',schema:'SATURN',fields:['SOBTERM_TERM_CODE','SOBTERM_TRMT_CODE','SOBTERM_DESC','SOBTERM_START_DATE','SOBTERM_END_DATE','SOBTERM_ACYR_CODE','SOBTERM_FA_PROC_YR','SOBTERM_ACTIVITY_DATE','SOBTERM_HOUSING_START_DATE','SOBTERM_HOUSING_END_DATE']},
+      {name:'SGRSATT',desc:'Student Attendance/Activity',module:'student',schema:'SATURN',fields:['SGRSATT_PIDM','SGRSATT_TERM_CODE','SGRSATT_ATTT_CODE','SGRSATT_CREDIT_HOURS','SGRSATT_ACTIVITY_DATE']},
+      {name:'SGRHOLD',desc:'Student Hold',module:'student',schema:'SATURN',fields:['SGRHOLD_PIDM','SGRHOLD_HLDD_CODE','SGRHOLD_FROM_DATE','SGRHOLD_TO_DATE','SGRHOLD_REASON','SGRHOLD_ACTIVITY_DATE','SGRHOLD_USER']},
+      {name:'SORSATR',desc:'Student Attendance Records',module:'student',schema:'SATURN',fields:['SORSATR_PIDM','SORSATR_TERM_CODE','SORSATR_CRN','SORSATR_ATTEND_DATE','SORSATR_ATTEND_STATUS','SORSATR_ACTIVITY_DATE']},
+      {name:'SORCONT',desc:'Recruiting Contact',module:'student',schema:'SATURN',fields:['SORCONT_PIDM','SORCONT_CONT_DATE','SORCONT_CONT_CODE','SORCONT_STAFF_PIDM','SORCONT_COMMENT','SORCONT_ACTIVITY_DATE']},
+      // New Student tables
+      {name:'SHRTGPA',desc:'Term GPA',module:'student',schema:'SATURN',fields:['SHRTGPA_PIDM','SHRTGPA_TERM_CODE','SHRTGPA_GPA_TYPE','SHRTGPA_HOURS_ATTEMPTED','SHRTGPA_HOURS_EARNED','SHRTGPA_QUALITY_POINTS','SHRTGPA_GPA','SHRTGPA_HOURS_PASSED','SHRTGPA_ACTIVITY_DATE']},
+      {name:'SHRGRDE',desc:'Grade Definition',module:'student',schema:'SATURN',fields:['SHRGRDE_GRDE_CODE','SHRGRDE_LEVL_CODE','SHRGRDE_EFF_TERM','SHRGRDE_QUALITY_POINTS','SHRGRDE_PASSING_IND','SHRGRDE_ATTEMPTED_IND','SHRGRDE_COUNT_IN_GPA_IND','SHRGRDE_COMPLETED_IND','SHRGRDE_ACTIVITY_DATE']},
+      {name:'SHRATTR',desc:'Student Attribute',module:'student',schema:'SATURN',fields:['SHRATTR_PIDM','SHRATTR_TERM_CODE','SHRATTR_ATTR_CODE','SHRATTR_ACTIVITY_DATE']},
+      {name:'SHBTATC',desc:'Student Term Attendance',module:'student',schema:'SATURN',fields:['SHBTATC_PIDM','SHBTATC_TERM_CODE','SHBTATC_ATTT_CODE','SHBTATC_CREDIT_HOURS','SHBTATC_ACTIVITY_DATE']},
+      {name:'SFRFAUD',desc:'Registration Audit',module:'student',schema:'SATURN',fields:['SFRFAUD_PIDM','SFRFAUD_TERM_CODE','SFRFAUD_CRN','SFRFAUD_USER','SFRFAUD_ACTION_IND','SFRFAUD_ACTIVITY_DATE','SFRFAUD_RSTS_CODE']},
+      {name:'SFRENSP',desc:'Enrollment Status Per Term',module:'student',schema:'SATURN',fields:['SFRENSP_PIDM','SFRENSP_TERM_CODE','SFRENSP_ENSP_CODE','SFRENSP_HRS_FULL_TIME','SFRENSP_HRS_HALF_TIME','SFRENSP_ACTIVITY_DATE']},
+      {name:'SRRSRIN',desc:'Student Prospect Information',module:'student',schema:'SATURN',fields:['SRRSRIN_PIDM','SRRSRIN_TERM_CODE_ENTRY','SRRSRIN_SBGI_CODE','SRRSRIN_ADMT_CODE','SRRSRIN_LEVL_CODE','SRRSRIN_ACTIVITY_DATE']},
+      {name:'SARWLST',desc:'Admissions Waitlist',module:'student',schema:'SATURN',fields:['SARWLST_PIDM','SARWLST_TERM_CODE_ENTRY','SARWLST_APPL_NO','SARWLST_PRIORITY','SARWLST_DATE_OFFERED','SARWLST_ACTIVITY_DATE']},
+      {name:'SOBAPOS',desc:'Academic Position',module:'student',schema:'SATURN',fields:['SOBAPOS_PIDM','SOBAPOS_TERM_CODE','SOBAPOS_STYP_CODE','SOBAPOS_LEVL_CODE','SOBAPOS_CLASS_RANK','SOBAPOS_ACTIVITY_DATE']},
+      {name:'SMRPRGM',desc:'Academic Program Definition',module:'student',schema:'SATURN',fields:['SMRPRGM_PROGRAM','SMRPRGM_EFF_TERM','SMRPRGM_TERM_DATE','SMRPRGM_LEVL_CODE','SMRPRGM_COLL_CODE','SMRPRGM_DEPT_CODE','SMRPRGM_DEGC_CODE','SMRPRGM_MAJR_CODE','SMRPRGM_CIPC_CODE','SMRPRGM_ACTIVITY_DATE']},
+      {name:'SSASECT',desc:'Schedule Supplemental Info',module:'student',schema:'SATURN',fields:['SSASECT_TERM_CODE','SSASECT_CRN','SSASECT_CRSE_COMMENT','SSASECT_PRINT_IND','SSASECT_GRADABLE_IND','SSASECT_ACTIVITY_DATE']},
+      {name:'SSBXLST',desc:'Cross-List Section Summary',module:'student',schema:'SATURN',fields:['SSBXLST_XLST_GROUP','SSBXLST_TERM_CODE','SSBXLST_MAX_ENRL','SSBXLST_ENRL','SSBXLST_WAIT_CAPACITY','SSBXLST_WAIT_COUNT','SSBXLST_ACTIVITY_DATE']},
+      {name:'SSRXLST',desc:'Cross-List Section Detail',module:'student',schema:'SATURN',fields:['SSRXLST_TERM_CODE','SSRXLST_CRN','SSRXLST_XLST_GROUP','SSRXLST_ACTIVITY_DATE']},
+      {name:'SCRRARE',desc:'Course Restriction/Attribute',module:'student',schema:'SATURN',fields:['SCRRARE_SUBJ_CODE','SCRRARE_CRSE_NUMB','SCRRARE_EFF_TERM','SCRRARE_ATTR_CODE','SCRRARE_ACTN_CODE','SCRRARE_ACTIVITY_DATE']},
+      {name:'SCRLEVL',desc:'Course Level Restriction',module:'student',schema:'SATURN',fields:['SCRLEVL_SUBJ_CODE','SCRLEVL_CRSE_NUMB','SCRLEVL_EFF_TERM','SCRLEVL_LEVL_CODE','SCRLEVL_ACTIVITY_DATE']},
+      {name:'SSRRSTS',desc:'Section Registration Status',module:'student',schema:'SATURN',fields:['SSRRSTS_TERM_CODE','SSRRSTS_CRN','SSRRSTS_RSTS_CODE','SSRRSTS_BEGIN_DATE','SSRRSTS_END_DATE','SSRRSTS_ACTIVITY_DATE']},
+      {name:'SLBRDEF',desc:'Room Definition',module:'student',schema:'SATURN',fields:['SLBRDEF_BLDG_CODE','SLBRDEF_ROOM_CODE','SLBRDEF_ROOM_TYPE','SLBRDEF_CAPACITY','SLBRDEF_EXAM_CAPACITY','SLBRDEF_ACTIVITY_DATE']},
+      {name:'SCBDESC',desc:'Course Description',module:'student',schema:'SATURN',fields:['SCBDESC_SUBJ_CODE','SCBDESC_CRSE_NUMB','SCBDESC_EFF_TERM','SCBDESC_TEXT_NARRATIVE','SCBDESC_ACTIVITY_DATE']},
+      {name:'SCRSYLN',desc:'Course Syllabus',module:'student',schema:'SATURN',fields:['SCRSYLN_SUBJ_CODE','SCRSYLN_CRSE_NUMB','SCRSYLN_EFF_TERM','SCRSYLN_SYLN_TYPE','SCRSYLN_TEXT_NARRATIVE','SCRSYLN_ACTIVITY_DATE']},
+      // ===== FINANCE =====
+      {name:'FGBBAVL',desc:'Budget Available Summary',module:'finance',schema:'FIMSMGR',fields:['FGBBAVL_COAS_CODE','FGBBAVL_FUND_CODE','FGBBAVL_ORGN_CODE','FGBBAVL_ACCT_CODE','FGBBAVL_PROG_CODE','FGBBAVL_BUDGET','FGBBAVL_EXPENDED','FGBBAVL_AVAILABLE','FGBBAVL_FSYR_CODE','FGBBAVL_PERIOD']},
+      {name:'FGBPBAL',desc:'Period Balance',module:'finance',schema:'FIMSMGR',fields:['FGBPBAL_COAS_CODE','FGBPBAL_FSYR_CODE','FGBPBAL_PERIOD','FGBPBAL_FUND_CODE','FGBPBAL_ORGN_CODE','FGBPBAL_ACCT_CODE','FGBPBAL_PROG_CODE','FGBPBAL_DR_AMT','FGBPBAL_CR_AMT']},
+      {name:'FGBOPAL',desc:'Operating Ledger Detail',module:'finance',schema:'FIMSMGR',fields:['FGBOPAL_COAS_CODE','FGBOPAL_FUND_CODE','FGBOPAL_ORGN_CODE','FGBOPAL_ACCT_CODE','FGBOPAL_PROG_CODE','FGBOPAL_ACTV_CODE','FGBOPAL_LOCN_CODE','FGBOPAL_BUDGET','FGBOPAL_YTD_EXPEND','FGBOPAL_ENCUMB','FGBOPAL_FSYR_CODE','FGBOPAL_PERIOD']},
+      {name:'FGBOHIS',desc:'Operating History',module:'finance',schema:'FIMSMGR',fields:['FGBOHIS_COAS_CODE','FGBOHIS_FUND_CODE','FGBOHIS_FSYR_CODE','FGBOHIS_PERIOD','FGBOHIS_ORGN_CODE','FGBOHIS_ACCT_CODE','FGBOHIS_PROG_CODE','FGBOHIS_DR_AMT','FGBOHIS_CR_AMT']},
+      {name:'FGBTRND',desc:'Transaction Detail',module:'finance',schema:'FIMSMGR',fields:['FGBTRND_DOC_CODE','FGBTRND_SEQ_NUM','FGBTRND_COAS_CODE','FGBTRND_FUND_CODE','FGBTRND_ORGN_CODE','FGBTRND_ACCT_CODE','FGBTRND_PROG_CODE','FGBTRND_ACTV_CODE','FGBTRND_LOCN_CODE','FGBTRND_TRANS_DATE','FGBTRND_TRANS_AMT','FGBTRND_RULE_CLASS_CODE','FGBTRND_DR_CR_IND','FGBTRND_STATUS_IND','FGBTRND_DESC']},
+      {name:'FGBOGLAP',desc:'GL Activity Posting',module:'finance',schema:'FIMSMGR',fields:['FGBOGLAP_DOC_CODE','FGBOGLAP_COAS_CODE','FGBOGLAP_FUND_CODE','FGBOGLAP_ACCT_CODE','FGBOGLAP_TRANS_DATE','FGBOGLAP_TRANS_AMT','FGBOGLAP_DR_CR_IND','FGBOGLAP_ACTIVITY_DATE']},
+      {name:'FTVFUND',desc:'Fund Validation',module:'finance',schema:'FIMSMGR',fields:['FTVFUND_FUND_CODE','FTVFUND_EFF_DATE','FTVFUND_TERM_DATE','FTVFUND_TITLE','FTVFUND_FUND_TYPE','FTVFUND_COAS_CODE','FTVFUND_ACTIVITY_DATE']},
+      {name:'FTMFUND',desc:'Fund Master',module:'finance',schema:'FIMSMGR',fields:['FTMFUND_FUND_CODE','FTMFUND_COAS_CODE','FTMFUND_TITLE','FTMFUND_FTYP_CODE','FTMFUND_STATUS_IND','FTMFUND_EFF_DATE','FTMFUND_TERM_DATE']},
+      {name:'FTVORGN',desc:'Organization Validation',module:'finance',schema:'FIMSMGR',fields:['FTVORGN_ORGN_CODE','FTVORGN_EFF_DATE','FTVORGN_TERM_DATE','FTVORGN_TITLE','FTVORGN_COAS_CODE','FTVORGN_ACTIVITY_DATE']},
+      {name:'FTVACCT',desc:'Account Validation',module:'finance',schema:'FIMSMGR',fields:['FTVACCT_ACCT_CODE','FTVACCT_EFF_DATE','FTVACCT_TERM_DATE','FTVACCT_TITLE','FTVACCT_ATYP_CODE','FTVACCT_COAS_CODE','FTVACCT_ACTIVITY_DATE']},
+      {name:'FTVPROG',desc:'Program Validation',module:'finance',schema:'FIMSMGR',fields:['FTVPROG_PROG_CODE','FTVPROG_EFF_DATE','FTVPROG_TERM_DATE','FTVPROG_TITLE','FTVPROG_COAS_CODE','FTVPROG_ACTIVITY_DATE']},
+      {name:'FPBPURR',desc:'Purchase Request Header',module:'finance',schema:'FIMSMGR',fields:['FPBPURR_CODE','FPBPURR_COAS_CODE','FPBPURR_ORGN_CODE','FPBPURR_NAME','FPBPURR_VEND_PIDM','FPBPURR_STATUS_IND','FPBPURR_TRANS_DATE','FPBPURR_ACTIVITY_DATE']},
+      {name:'FPBPOHD',desc:'Purchase Order Header',module:'finance',schema:'FIMSMGR',fields:['FPBPOHD_CODE','FPBPOHD_COAS_CODE','FPBPOHD_ORGN_CODE','FPBPOHD_VEND_PIDM','FPBPOHD_STATUS_IND','FPBPOHD_TRANS_DATE','FPBPOHD_TOTAL_AMT','FPBPOHD_ACTIVITY_DATE']},
+      {name:'FPBVEND',desc:'Vendor Master',module:'finance',schema:'FIMSMGR',fields:['FPBVEND_PIDM','FPBVEND_VEND_CODE','FPBVEND_STATUS_IND','FPBVEND_EIN','FPBVEND_SSN','FPBVEND_ACTIVITY_DATE','FPBVEND_TYPE_IND']},
+      {name:'FABINVH',desc:'Invoice Header',module:'finance',schema:'FIMSMGR',fields:['FABINVH_CODE','FABINVH_VEND_PIDM','FABINVH_TRANS_DATE','FABINVH_STATUS_IND','FABINVH_TOTAL_AMT','FABINVH_DISC_AMT','FABINVH_ACTIVITY_DATE','FABINVH_COAS_CODE']},
+      {name:'FGBGRNT',desc:'Grant Base',module:'finance',schema:'FIMSMGR',fields:['FGBGRNT_CODE','FGBGRNT_TITLE','FGBGRNT_STATUS_IND','FGBGRNT_TYPE_IND','FGBGRNT_COAS_CODE','FGBGRNT_BEGIN_DATE','FGBGRNT_END_DATE','FGBGRNT_BUDGET_AMT','FGBGRNT_AGENCY_PIDM','FGBGRNT_ACTIVITY_DATE']},
+      {name:'FRAGRNT',desc:'Grant Fund Allocation',module:'finance',schema:'FIMSMGR',fields:['FRAGRNT_CODE','FRAGRNT_FUND_CODE','FRAGRNT_COAS_CODE','FRAGRNT_ALLOC_AMT','FRAGRNT_ACTIVITY_DATE']},
+      {name:'FABCHKH',desc:'Check Header',module:'finance',schema:'FIMSMGR',fields:['FABCHKH_CODE','FABCHKH_CHECK_NO','FABCHKH_CHECK_DATE','FABCHKH_VEND_PIDM','FABCHKH_STATUS_IND','FABCHKH_GROSS_AMT','FABCHKH_NET_AMT','FABCHKH_ACTIVITY_DATE']},
+      {name:'FGBTRNH',desc:'Transaction Header',module:'finance',schema:'FIMSMGR',fields:['FGBTRNH_DOC_CODE','FGBTRNH_TRANS_DATE','FGBTRNH_JTYP_CODE','FGBTRNH_DOC_TYPE','FGBTRNH_COAS_CODE','FGBTRNH_STATUS_IND','FGBTRNH_ACTIVITY_DATE','FGBTRNH_RULE_CLASS_CODE']},
+      {name:'FTMOBUD',desc:'Budget Development Detail',module:'finance',schema:'FIMSMGR',fields:['FTMOBUD_COAS_CODE','FTMOBUD_FUND_CODE','FTMOBUD_ORGN_CODE','FTMOBUD_ACCT_CODE','FTMOBUD_PROG_CODE','FTMOBUD_PHSE_CODE','FTMOBUD_BUDGET_AMT','FTMOBUD_ACTIVITY_DATE']},
+      // New Finance tables
+      {name:'FTMCOAS',desc:'Chart of Accounts Master',module:'finance',schema:'FIMSMGR',fields:['FTMCOAS_COAS_CODE','FTMCOAS_TITLE','FTMCOAS_EFF_DATE','FTMCOAS_TERM_DATE','FTMCOAS_STATUS_IND','FTMCOAS_ACTIVITY_DATE']},
+      {name:'FGBJVCD',desc:'Journal Voucher Document',module:'finance',schema:'FIMSMGR',fields:['FGBJVCD_CODE','FGBJVCD_SEQ_NUM','FGBJVCD_COAS_CODE','FGBJVCD_FUND_CODE','FGBJVCD_ORGN_CODE','FGBJVCD_ACCT_CODE','FGBJVCD_PROG_CODE','FGBJVCD_TRANS_AMT','FGBJVCD_DR_CR_IND','FGBJVCD_TRANS_DATE','FGBJVCD_ACTIVITY_DATE']},
+      {name:'FOBAPPD',desc:'Approval Process Document',module:'finance',schema:'FIMSMGR',fields:['FOBAPPD_DOC_CODE','FOBAPPD_DOC_TYPE','FOBAPPD_ATYP_CODE','FOBAPPD_STATUS_IND','FOBAPPD_ACTIVITY_DATE']},
+      {name:'FTMACCT',desc:'Account Type Master',module:'finance',schema:'FIMSMGR',fields:['FTMACCT_ACCT_CODE','FTMACCT_COAS_CODE','FTMACCT_TITLE','FTMACCT_ATYP_CODE','FTMACCT_NORM_BAL_IND','FTMACCT_EFF_DATE','FTMACCT_TERM_DATE','FTMACCT_ACTIVITY_DATE']},
+      {name:'FTMORGN',desc:'Organization Master',module:'finance',schema:'FIMSMGR',fields:['FTMORGN_ORGN_CODE','FTMORGN_COAS_CODE','FTMORGN_TITLE','FTMORGN_STATUS_IND','FTMORGN_EFF_DATE','FTMORGN_TERM_DATE','FTMORGN_NCHG_DATE','FTMORGN_ACTIVITY_DATE']},
+      {name:'FGBENCB',desc:'Encumbrance Detail',module:'finance',schema:'FIMSMGR',fields:['FGBENCB_DOC_CODE','FGBENCB_ITEM_NO','FGBENCB_COAS_CODE','FGBENCB_FUND_CODE','FGBENCB_ORGN_CODE','FGBENCB_ACCT_CODE','FGBENCB_PROG_CODE','FGBENCB_ENCB_AMT','FGBENCB_ACTIVITY_DATE']},
+      {name:'FGBOENCB',desc:'Open Encumbrance Summary',module:'finance',schema:'FIMSMGR',fields:['FGBOENCB_COAS_CODE','FGBOENCB_FUND_CODE','FGBOENCB_ORGN_CODE','FGBOENCB_ACCT_CODE','FGBOENCB_PROG_CODE','FGBOENCB_FSYR_CODE','FGBOENCB_ENCB_AMT','FGBOENCB_ACTIVITY_DATE']},
+      {name:'FFBDETL',desc:'Fixed Asset Detail',module:'finance',schema:'FIMSMGR',fields:['FFBDETL_PIDM','FFBDETL_ASSET_NO','FFBDETL_COAS_CODE','FFBDETL_FUND_CODE','FFBDETL_ORGN_CODE','FFBDETL_ACCT_CODE','FFBDETL_ASSET_DESC','FFBDETL_PURCHASE_DATE','FFBDETL_COST_AMT','FFBDETL_DEPR_AMT','FFBDETL_BOOK_VALUE','FFBDETL_ACTIVITY_DATE']},
+      {name:'FPRREQD',desc:'Purchase Request Detail',module:'finance',schema:'FIMSMGR',fields:['FPRREQD_CODE','FPRREQD_ITEM_NO','FPRREQD_COAS_CODE','FPRREQD_FUND_CODE','FPRREQD_ORGN_CODE','FPRREQD_ACCT_CODE','FPRREQD_PROG_CODE','FPRREQD_ITEM_QTY','FPRREQD_UNIT_PRICE','FPRREQD_ITEM_AMT','FPRREQD_ACTIVITY_DATE']},
+      {name:'FPRPODL',desc:'Purchase Order Detail',module:'finance',schema:'FIMSMGR',fields:['FPRPODL_CODE','FPRPODL_ITEM_NO','FPRPODL_COAS_CODE','FPRPODL_FUND_CODE','FPRPODL_ORGN_CODE','FPRPODL_ACCT_CODE','FPRPODL_PROG_CODE','FPRPODL_ITEM_QTY','FPRPODL_UNIT_PRICE','FPRPODL_ITEM_AMT','FPRPODL_ACTIVITY_DATE']},
+      {name:'FABINVD',desc:'Invoice Detail',module:'finance',schema:'FIMSMGR',fields:['FABINVD_CODE','FABINVD_ITEM_NO','FABINVD_COAS_CODE','FABINVD_FUND_CODE','FABINVD_ORGN_CODE','FABINVD_ACCT_CODE','FABINVD_PROG_CODE','FABINVD_ITEM_QTY','FABINVD_UNIT_PRICE','FABINVD_ITEM_AMT','FABINVD_ACTIVITY_DATE']},
+      {name:'FGBRCVH',desc:'Receiving Header',module:'finance',schema:'FIMSMGR',fields:['FGBRCVH_CODE','FGBRCVH_POPO_CODE','FGBRCVH_VEND_PIDM','FGBRCVH_RECV_DATE','FGBRCVH_STATUS_IND','FGBRCVH_ACTIVITY_DATE']},
+      {name:'FGBRCVD',desc:'Receiving Detail',module:'finance',schema:'FIMSMGR',fields:['FGBRCVD_CODE','FGBRCVD_ITEM_NO','FGBRCVD_QTY_RECV','FGBRCVD_UNIT_PRICE','FGBRCVD_ACTIVITY_DATE']},
+      {name:'FTVLOCN',desc:'Location Validation',module:'finance',schema:'FIMSMGR',fields:['FTVLOCN_LOCN_CODE','FTVLOCN_EFF_DATE','FTVLOCN_TERM_DATE','FTVLOCN_TITLE','FTVLOCN_COAS_CODE','FTVLOCN_ACTIVITY_DATE']},
+      {name:'FTVACTV',desc:'Activity Code Validation',module:'finance',schema:'FIMSMGR',fields:['FTVACTV_ACTV_CODE','FTVACTV_EFF_DATE','FTVACTV_TERM_DATE','FTVACTV_TITLE','FTVACTV_COAS_CODE','FTVACTV_ACTIVITY_DATE']},
+      // ===== GENERAL =====
+      {name:'GOBTPAC',desc:'User Login/PIDM',module:'general',schema:'GENERAL',fields:['GOBTPAC_PIDM','GOBTPAC_EXTERNAL_USER','GOBTPAC_LDAP_USER','GOBTPAC_PIN_DISABLED_IND','GOBTPAC_ACTIVITY_DATE']},
+      {name:'GOREMAL',desc:'Email Addresses',module:'general',schema:'GENERAL',fields:['GOREMAL_PIDM','GOREMAL_EMAL_CODE','GOREMAL_EMAIL_ADDRESS','GOREMAL_PREFERRED_IND','GOREMAL_ACTIVITY_DATE','GOREMAL_USER','GOREMAL_STATUS_IND','GOREMAL_COMMENT']},
+      {name:'GORRACE',desc:'Race Code Validation',module:'general',schema:'GENERAL',fields:['GORRACE_RACE_CDE','GORRACE_DESC','GORRACE_ACTIVITY_DATE']},
+      {name:'GORPRAC',desc:'Person Race Assignment',module:'general',schema:'GENERAL',fields:['GORPRAC_PIDM','GORPRAC_RACE_CDE','GORPRAC_ACTIVITY_DATE']},
+      {name:'GTVINSM',desc:'Instructional Method Validation',module:'general',schema:'GENERAL',fields:['GTVINSM_CODE','GTVINSM_DESC','GTVINSM_ACTIVITY_DATE','GTVINSM_SURROGATE_ID']},
+      {name:'GTVGNDR',desc:'Gender Validation',module:'general',schema:'GENERAL',fields:['GTVGNDR_CODE','GTVGNDR_DESC','GTVGNDR_ACTIVITY_DATE']},
+      {name:'GOBSEVS',desc:'Service Indicator Base',module:'general',schema:'GENERAL',fields:['GOBSEVS_PIDM','GOBSEVS_SVCD_CODE','GOBSEVS_START_DATE','GOBSEVS_END_DATE','GOBSEVS_ACTIVITY_DATE','GOBSEVS_USER','GOBSEVS_ORIGINATOR_CODE']},
+      {name:'GTVSDAX',desc:'System Data Cross-Reference',module:'general',schema:'GENERAL',fields:['GTVSDAX_INTERNAL_CODE','GTVSDAX_INTERNAL_CODE_GROUP','GTVSDAX_EXTERNAL_CODE','GTVSDAX_ACTIVITY_DATE','GTVSDAX_DESC','GTVSDAX_TRANSLATION_CODE']},
+      {name:'GTVCOLL',desc:'College Validation',module:'general',schema:'GENERAL',fields:['GTVCOLL_CODE','GTVCOLL_DESC','GTVCOLL_ACTIVITY_DATE']},
+      {name:'GTVTERM',desc:'Term Validation',module:'general',schema:'GENERAL',fields:['GTVTERM_CODE','GTVTERM_DESC','GTVTERM_START_DATE','GTVTERM_END_DATE','GTVTERM_ACTIVITY_DATE']},
+      {name:'GORSDAV',desc:'Supplemental Data Attribute Values',module:'general',schema:'GENERAL',fields:['GORSDAV_TABLE_NAME','GORSDAV_ATTR_NAME','GORSDAV_DISC_CODE','GORSDAV_PK1','GORSDAV_PK2','GORSDAV_PK3','GORSDAV_PK4','GORSDAV_PK5','GORSDAV_PK6','GORSDAV_PK7','GORSDAV_PK8','GORSDAV_VALUE','GORSDAV_ACTIVITY_DATE']},
+      {name:'GORDMSK',desc:'Display Mask Rule',module:'general',schema:'GENERAL',fields:['GORDMSK_TABLE_NAME','GORDMSK_FIELD_NAME','GORDMSK_FORM_NAME','GORDMSK_MASK_CODE','GORDMSK_CONCEAL_IND','GORDMSK_ACTIVITY_DATE']},
+      {name:'GORVISA',desc:'Visa Information',module:'general',schema:'GENERAL',fields:['GORVISA_PIDM','GORVISA_VTYP_CODE','GORVISA_SEQ_NO','GORVISA_VISA_NO','GORVISA_VISA_EXPIRE_DATE','GORVISA_VISA_ISSUE_DATE','GORVISA_NATN_CODE_ISSUE','GORVISA_ACTIVITY_DATE']},
+      {name:'GORINTL',desc:'International Student Information',module:'general',schema:'GENERAL',fields:['GORINTL_PIDM','GORINTL_NATN_CODE_LEGAL','GORINTL_NATN_CODE_BIRTH','GORINTL_SBGI_CODE','GORINTL_I20_EXPIRY_DATE','GORINTL_ACTIVITY_DATE']},
+      {name:'GORPERSQ',desc:'Person Security Query',module:'general',schema:'GENERAL',fields:['GORPERSQ_PIDM','GORPERSQ_QSTN_CODE','GORPERSQ_QSTN_ANSWER','GORPERSQ_ACTIVITY_DATE']},
+      // New General tables
+      {name:'GOBSDAM',desc:'Supplemental Data Attribute Master',module:'general',schema:'GENERAL',fields:['GOBSDAM_TABLE_NAME','GOBSDAM_ATTR_NAME','GOBSDAM_LABEL','GOBSDAM_TYPE_IND','GOBSDAM_LENGTH','GOBSDAM_REQUIRED_IND','GOBSDAM_ACTIVITY_DATE']},
+      {name:'GORCOMM',desc:'Communication Rule',module:'general',schema:'GENERAL',fields:['GORECOMM_RULE_CODE','GORECOMM_PRIORITY','GORECOMM_BCMT_CODE','GORECOMM_ACTIVITY_DATE']},
+      {name:'GTVEMAL',desc:'Email Type Validation',module:'general',schema:'GENERAL',fields:['GTVEMAL_CODE','GTVEMAL_DESC','GTVEMAL_DISP_WEB_IND','GTVEMAL_ACTIVITY_DATE']},
+      {name:'GTVATYP',desc:'Address Type Validation',module:'general',schema:'GENERAL',fields:['GTVATYP_CODE','GTVATYP_DESC','GTVATYP_ACTIVITY_DATE']},
+      {name:'GTVTELE',desc:'Telephone Type Validation',module:'general',schema:'GENERAL',fields:['GTVTELE_CODE','GTVTELE_DESC','GTVTELE_ACTIVITY_DATE']},
+      {name:'GORPAUD',desc:'Person Audit Trail',module:'general',schema:'GENERAL',fields:['GORPAUD_PIDM','GORPAUD_TABLE_NAME','GORPAUD_COLUMN_NAME','GORPAUD_OLD_VALUE','GORPAUD_NEW_VALUE','GORPAUD_USER','GORPAUD_ACTIVITY_DATE']},
+      {name:'GTVVTYP',desc:'Visa Type Validation',module:'general',schema:'GENERAL',fields:['GTVVTYP_CODE','GTVVTYP_DESC','GTVVTYP_ACTIVITY_DATE']},
+      {name:'STVCITZ',desc:'Citizenship Status Validation',module:'general',schema:'GENERAL',fields:['STVCITZ_CODE','STVCITZ_DESC','STVCITZ_ACTIVITY_DATE']},
+      {name:'GORDMGR',desc:'Document Management Rule',module:'general',schema:'GENERAL',fields:['GORDMGR_FORM_NAME','GORDMGR_TABLE_NAME','GORDMGR_COLUMN_NAME','GORDMGR_MASK_CODE','GORDMGR_ACTIVITY_DATE']},
+      // ===== FINANCIAL AID =====
+      {name:'RCRAPP1',desc:'ISIR/Application Base Part 1',module:'finaid',schema:'FAISMGR',fields:['RCRAPP1_PIDM','RCRAPP1_AIDY_CODE','RCRAPP1_SEQ_NO','RCRAPP1_EFC','RCRAPP1_FAMILY_SIZE','RCRAPP1_TRANS_NBR','RCRAPP1_DEPENDENCY_STATUS','RCRAPP1_AGI','RCRAPP1_TAXES_PAID','RCRAPP1_ACTIVITY_DATE','RCRAPP1_ISIR_TRANS_DATE','RCRAPP1_CORR_FLAG']},
+      {name:'RPRAWRD',desc:'Award Table',module:'finaid',schema:'FAISMGR',fields:['RPRAWRD_PIDM','RPRAWRD_AIDY_CODE','RPRAWRD_FUND_CODE','RPRAWRD_PAID_AMT','RPRAWRD_OFFER_AMT','RPRAWRD_ACCEPT_AMT','RPRAWRD_AWST_CODE','RPRAWRD_TERM_CODE','RPRAWRD_ACTIVITY_DATE','RPRAWRD_LOCK_IND','RPRAWRD_DISB_HOLD']},
+      {name:'RORSTAT',desc:'Financial Aid Status',module:'finaid',schema:'FAISMGR',fields:['RORSTAT_PIDM','RORSTAT_AIDY_CODE','RORSTAT_APPL_RCVD_DATE','RORSTAT_TGRP_CODE','RORSTAT_BGRP_CODE','RORSTAT_PGRP_CODE','RORSTAT_APRD_CODE','RORSTAT_ACTIVITY_DATE','RORSTAT_FA_LOAD','RORSTAT_HOSG_CODE']},
+      {name:'ROVSAPR',desc:'SAP Record',module:'finaid',schema:'FAISMGR',fields:['ROVSAPR_PIDM','ROVSAPR_AIDY_CODE','ROVSAPR_SAPR_CODE','ROVSAPR_TERM_CODE','ROVSAPR_ACTIVITY_DATE','ROVSAPR_HRS_ATTEMPTED','ROVSAPR_HRS_EARNED','ROVSAPR_GPA']},
+      {name:'RCRESAR',desc:'Enrollment Status for Aid',module:'finaid',schema:'FAISMGR',fields:['RCRESAR_PIDM','RCRESAR_AIDY_CODE','RCRESAR_TERM_CODE','RCRESAR_ENRL_STATUS','RCRESAR_CREDIT_HR','RCRESAR_ACTIVITY_DATE']},
+      {name:'RTVTGRP',desc:'Tracking Group Validation',module:'finaid',schema:'FAISMGR',fields:['RTVTGRP_CODE','RTVTGRP_DESC','RTVTGRP_ACTIVITY_DATE']},
+      {name:'RTVBGRP',desc:'Budget Group Validation',module:'finaid',schema:'FAISMGR',fields:['RTVBGRP_CODE','RTVBGRP_DESC','RTVBGRP_ACTIVITY_DATE']},
+      {name:'RTVPGRP',desc:'Packaging Group Validation',module:'finaid',schema:'FAISMGR',fields:['RTVPGRP_CODE','RTVPGRP_DESC','RTVPGRP_ACTIVITY_DATE']},
+      {name:'RTVAPRD',desc:'Aid Period Validation',module:'finaid',schema:'FAISMGR',fields:['RTVAPRD_CODE','RTVAPRD_DESC','RTVAPRD_START_DATE','RTVAPRD_END_DATE','RTVAPRD_ACTIVITY_DATE']},
+      {name:'RTVSAPR',desc:'SAP Status Validation',module:'finaid',schema:'FAISMGR',fields:['RTVSAPR_CODE','RTVSAPR_DESC','RTVSAPR_ACTIVITY_DATE']},
+      {name:'RTVAWST',desc:'Award Status Validation',module:'finaid',schema:'FAISMGR',fields:['RTVAWST_CODE','RTVAWST_DESC','RTVAWST_ACTIVITY_DATE']},
+      {name:'RCRAPP2',desc:'ISIR Application Part 2 (Need Analysis)',module:'finaid',schema:'FAISMGR',fields:['RCRAPP2_PIDM','RCRAPP2_AIDY_CODE','RCRAPP2_SEQ_NO','RCRAPP2_TRANS_NBR','RCRAPP2_C_DEPEND_STATUS','RCRAPP2_PELL_PGI','RCRAPP2_C_1_CTRB_FR_ASSET','RCRAPP2_C_1_CTRB_FR_INC','RCRAPP2_IM_1_TFC','RCRAPP2_C_2_NET_WTH','RCRAPP2_C_2_NO_IN_COLL','RCRAPP2_C_2_TAX_INC_CTRB','RCRAPP2_C_2_TOT_ALLOW','RCRAPP2_C_2_TOT_CTRB','RCRAPP2_C_2_TOT_INC','RCRAPP2_C_PAR_2_NET_WTH','RCRAPP2_MODEL_CDE','RCRAPP2_ACTIVITY_DATE']},
+      {name:'RCRAPP3',desc:'ISIR Application Part 3 (Parental Data)',module:'finaid',schema:'FAISMGR',fields:['RCRAPP3_PIDM','RCRAPP3_AIDY_CODE','RCRAPP3_SEQ_NO','RCRAPP3_TRANS_NBR','RCRAPP3_FATHER_HI_GRADE','RCRAPP3_MOTHER_HI_GRADE','RCRAPP3_PAR_MARITAL_STAT','RCRAPP3_PAR_AGI','RCRAPP3_PAR_TAXES_PAID','RCRAPP3_PAR_INC_FR_WRK','RCRAPP3_PAR_FATH_INC_FR_WRK','RCRAPP3_PAR_MOTH_INC_FR_WRK','RCRAPP3_PAR_OTH_INC','RCRAPP3_REJECT_OVRD_2','RCRAPP3_ACTIVITY_DATE']},
+      {name:'RCRAPP4',desc:'ISIR Application Part 4 (Institutional Method)',module:'finaid',schema:'FAISMGR',fields:['RCRAPP4_PIDM','RCRAPP4_AIDY_CODE','RCRAPP4_SEQ_NO','RCRAPP4_TRANS_NBR','RCRAPP4_EMAIL_ADDRESS','RCRAPP4_CUSTODIAL_PARENT','RCRAPP4_PAR_WORKSHEET_A','RCRAPP4_PAR_WORKSHEET_B','RCRAPP4_PAR_WORKSHEET_C','RCRAPP4_C_2_OTH_ASSET_ALLOW','RCRAPP4_C_2_OTH_ASSET','RCRAPP4_C_PAR_2_OTH_ASSET_ALLW','RCRAPP4_ACTIVITY_DATE']},
+      {name:'RORHOLD',desc:'Financial Aid Hold/Block',module:'finaid',schema:'FAISMGR',fields:['RORHOLD_PIDM','RORHOLD_AIDY_CODE','RORHOLD_HOLD_CODE','RORHOLD_HOLD_DATE','RORHOLD_RELEASE_DATE','RORHOLD_COMMENT','RORHOLD_ACTIVITY_DATE']},
+      {name:'RCRTRKR',desc:'Tracking Requirement Rule',module:'finaid',schema:'FAISMGR',fields:['RCRTRKR_TREQ_CODE','RCRTRKR_AIDY_CODE','RCRTRKR_TGRP_CODE','RCRTRKR_REQUIRED_IND','RCRTRKR_SATISFY_IND','RCRTRKR_WAIVE_IND','RCRTRKR_ACTIVITY_DATE']},
+      {name:'RCRTRK1',desc:'Student Tracking Requirement',module:'finaid',schema:'FAISMGR',fields:['RCRTRK1_PIDM','RCRTRK1_AIDY_CODE','RCRTRK1_TREQ_CODE','RCRTRK1_TREQ_SATISFY_DATE','RCRTRK1_TREQ_RECV_DATE','RCRTRK1_SATISFY_IND','RCRTRK1_WAIVE_IND','RCRTRK1_WAIVE_REASON','RCRTRK1_ACTIVITY_DATE']},
+      // New FA tables
+      {name:'RCRAPP5',desc:'ISIR Application Part 5 (Student Income)',module:'finaid',schema:'FAISMGR',fields:['RCRAPP5_PIDM','RCRAPP5_AIDY_CODE','RCRAPP5_SEQ_NO','RCRAPP5_TRANS_NBR','RCRAPP5_STU_AGI','RCRAPP5_STU_TAXES_PAID','RCRAPP5_STU_INC_FR_WRK','RCRAPP5_SPOUSE_INC_FR_WRK','RCRAPP5_STU_OTH_INC','RCRAPP5_STU_NET_WORTH','RCRAPP5_STU_TOT_ALLOW','RCRAPP5_STU_AVAIL_INC','RCRAPP5_ACTIVITY_DATE']},
+      {name:'RCRAPP6',desc:'ISIR Application Part 6 (Verification)',module:'finaid',schema:'FAISMGR',fields:['RCRAPP6_PIDM','RCRAPP6_AIDY_CODE','RCRAPP6_SEQ_NO','RCRAPP6_TRANS_NBR','RCRAPP6_VERIF_FLAG','RCRAPP6_VERIF_TRACK_FLAG','RCRAPP6_C_VERIF_IND','RCRAPP6_HIGH_SCHOOL_CODE','RCRAPP6_HIGH_SCHOOL_CITY','RCRAPP6_HIGH_SCHOOL_STATE','RCRAPP6_ACTIVITY_DATE']},
+      {name:'RFRASPC',desc:'Award Period Control',module:'finaid',schema:'FAISMGR',fields:['RFRASPC_PIDM','RFRASPC_AIDY_CODE','RFRASPC_PERIOD','RFRASPC_FUND_CODE','RFRASPC_OFFER_AMT','RFRASPC_ACCEPT_AMT','RFRASPC_PAID_AMT','RFRASPC_TERM_CODE','RFRASPC_ACTIVITY_DATE']},
+      {name:'RFRBASE',desc:'Fund Base',module:'finaid',schema:'FAISMGR',fields:['RFRBASE_FUND_CODE','RFRBASE_AIDY_CODE','RFRBASE_NAME','RFRBASE_FSRC_CODE','RFRBASE_FTYP_CODE','RFRBASE_STATUS_IND','RFRBASE_FUND_CAT','RFRBASE_SELF_HELP_IND','RFRBASE_LOAN_IND','RFRBASE_GRNT_IND','RFRBASE_WORK_IND','RFRBASE_SCHOL_IND','RFRBASE_ACTIVITY_DATE']},
+      {name:'RFRBCMP',desc:'Budget Component',module:'finaid',schema:'FAISMGR',fields:['RFRBCMP_PIDM','RFRBCMP_AIDY_CODE','RFRBCMP_BGRP_CODE','RFRBCMP_BCMP_CODE','RFRBCMP_AMOUNT','RFRBCMP_ACTIVITY_DATE']},
+      {name:'ROBINST',desc:'Institution Financial Aid Year',module:'finaid',schema:'FAISMGR',fields:['ROBINST_AIDY_CODE','ROBINST_NAME','ROBINST_PELL_ID','ROBINST_PELL_BRANCH','ROBINST_TITLE_IV_IND','ROBINST_FAT_IND','ROBINST_ACTIVITY_DATE','ROBINST_BEGIN_PERIOD','ROBINST_END_PERIOD']},
+      {name:'RORACYR',desc:'Aid Year Control',module:'finaid',schema:'FAISMGR',fields:['RORACYR_AIDY_CODE','RORACYR_TERM_CODE','RORACYR_TGRP_CODE','RORACYR_BGRP_CODE','RORACYR_PGRP_CODE','RORACYR_APRD_CODE','RORACYR_ACTIVITY_DATE']},
+      {name:'RPRCSPE',desc:'Cost of Attendance Special',module:'finaid',schema:'FAISMGR',fields:['RPRCSPE_PIDM','RPRCSPE_AIDY_CODE','RPRCSPE_BCMP_CODE','RPRCSPE_AMOUNT','RPRCSPE_COMMENT','RPRCSPE_ACTIVITY_DATE']},
+      {name:'RCRTREQ',desc:'Tracking Requirement Setup',module:'finaid',schema:'FAISMGR',fields:['RCRTREQ_TREQ_CODE','RCRTREQ_DESC','RCRTREQ_SATISFY_IND','RCRTREQ_WAIVE_IND','RCRTREQ_PRINT_IND','RCRTREQ_ACTIVITY_DATE']},
+      {name:'RCRATYP',desc:'Award Type',module:'finaid',schema:'FAISMGR',fields:['RCRATYP_AIDY_CODE','RCRATYP_FUND_CODE','RCRATYP_AWST_CODE','RCRATYP_SEQ_NO','RCRATYP_ACTIVITY_DATE']},
+      {name:'RCRMHST',desc:'ISIR Transaction History',module:'finaid',schema:'FAISMGR',fields:['RCRMHST_PIDM','RCRMHST_AIDY_CODE','RCRMHST_TRANS_NBR','RCRMHST_RCPT_DATE','RCRMHST_EFC','RCRMHST_SAR_ACK_DATE','RCRMHST_ACTIVITY_DATE']},
+      {name:'RPRBUDG',desc:'Student Budget',module:'finaid',schema:'FAISMGR',fields:['RPRBUDG_PIDM','RPRBUDG_AIDY_CODE','RPRBUDG_BGRP_CODE','RPRBUDG_BUDGET_AMT','RPRBUDG_RESID_IND','RPRBUDG_ACTIVITY_DATE','RPRBUDG_EFC','RPRBUDG_NEED']},
+      {name:'RPRLAPP',desc:'Loan Application',module:'finaid',schema:'FAISMGR',fields:['RPRLAPP_PIDM','RPRLAPP_AIDY_CODE','RPRLAPP_FUND_CODE','RPRLAPP_SEQ_NO','RPRLAPP_LOAN_TYPE','RPRLAPP_APPL_DATE','RPRLAPP_APPL_STATUS','RPRLAPP_ACTIVITY_DATE','RPRLAPP_BORW_PIDM','RPRLAPP_CERT_DATE']},
+      {name:'RORSTDV',desc:'Student Data Verification',module:'finaid',schema:'FAISMGR',fields:['RORSTDV_PIDM','RORSTDV_AIDY_CODE','RORSTDV_VERIF_CODE','RORSTDV_VERIF_DATE','RORSTDV_VERIF_STATUS','RORSTDV_ACTIVITY_DATE']},
+      {name:'RORCMNT',desc:'FA Comments',module:'finaid',schema:'FAISMGR',fields:['RORCMNT_PIDM','RORCMNT_AIDY_CODE','RORCMNT_SEQNO','RORCMNT_COMMENT','RORCMNT_USER','RORCMNT_ACTIVITY_DATE']},
+      {name:'RPRAWST',desc:'Award Status History',module:'finaid',schema:'FAISMGR',fields:['RPRAWST_PIDM','RPRAWST_AIDY_CODE','RPRAWST_FUND_CODE','RPRAWST_AWST_CODE','RPRAWST_STATUS_DATE','RPRAWST_ACTIVITY_DATE']},
+      {name:'RJBWFND',desc:'Workstudy Fund Assignment',module:'finaid',schema:'FAISMGR',fields:['RJBWFND_PIDM','RJBWFND_AIDY_CODE','RJBWFND_FUND_CODE','RJBWFND_ORGN_CODE','RJBWFND_COAS_CODE','RJBWFND_AWARD_AMT','RJBWFND_ACTIVITY_DATE']},
+      {name:'RERCPAY',desc:'Payment Schedule',module:'finaid',schema:'FAISMGR',fields:['RERCPAY_PIDM','RERCPAY_AIDY_CODE','RERCPAY_FUND_CODE','RERCPAY_TERM_CODE','RERCPAY_SCHED_AMT','RERCPAY_PAID_AMT','RERCPAY_PAY_DATE','RERCPAY_ACTIVITY_DATE']},
+      {name:'RCRNAID',desc:'Need Analysis Override',module:'finaid',schema:'FAISMGR',fields:['RCRNAID_PIDM','RCRNAID_AIDY_CODE','RCRNAID_SEQ_NO','RCRNAID_TRANS_NBR','RCRNAID_OVERRIDE_TYPE','RCRNAID_OVERRIDE_AMT','RCRNAID_OVERRIDE_DATE','RCRNAID_ACTIVITY_DATE']},
+      // ===== LOANS =====
+      {name:'RLRDLOR',desc:'Direct Loan Origination Base',module:'loans',schema:'FAISMGR',fields:['RLRDLOR_PIDM','RLRDLOR_AIDY_CODE','RLRDLOR_FUND_CODE','RLRDLOR_SEQ_NO','RLRDLOR_SAYR_CODE','RLRDLOR_BBAY_CODE','RLRDLOR_ATTEND_COST','RLRDLOR_ATTEND_COST_LOCK_IND','RLRDLOR_FEE_PCT','RLRDLOR_SAR_TRAN_NO','RLRDLOR_HPPA_IND','RLRDLOR_GRADE_LEVEL','RLRDLOR_ENRL_STATUS','RLRDLOR_LOAN_TYPE','RLRDLOR_LOAN_AMT','RLRDLOR_CERT_AMT','RLRDLOR_ORIG_STATUS','RLRDLOR_ORIG_DATE']},
+      {name:'RLRDLDD',desc:'Direct Loan Disbursement Detail',module:'loans',schema:'FAISMGR',fields:['RLRDLDD_PIDM','RLRDLDD_AIDY_CODE','RLRDLDD_FUND_CODE','RLRDLDD_SEQ_NO','RLRDLDD_DISB_NBR','RLRDLDD_DISB_AMT','RLRDLDD_DISB_DATE','RLRDLDD_DISB_STATUS','RLRDLDD_AR_TRAN_NUMBER','RLRDLDD_ENROLLMENT_STATUS','RLRDLDD_ENROLLMENT_SCHOOL_CDE','RLRDLDD_SPGM_SEQ_NO','RLRDLDD_SPGM_LOCK_IND','RLRDLDD_CIP_CODE','RLRDLDD_COMMENT','RLRDLDD_NET_AMT','RLRDLDD_FEES_AMT','RLRDLDD_ACTIVITY_DATE']},
+      {name:'RLAAWRD',desc:'Loan Award Detail',module:'loans',schema:'FAISMGR',fields:['RLAAWRD_PIDM','RLAAWRD_AIDY_CODE','RLAAWRD_FUND_CODE','RLAAWRD_SEQ_NO','RLAAWRD_LOAN_TYPE','RLAAWRD_LOAN_STATUS','RLAAWRD_LOAN_AMT','RLAAWRD_CERT_AMT','RLAAWRD_ACPT_AMT','RLAAWRD_BORW_PIDM','RLAAWRD_SSN','RLAAWRD_TERM_CODE_BEGIN','RLAAWRD_TERM_CODE_END','RLAAWRD_ACTIVITY_DATE','RLAAWRD_GRADE_LEVEL','RLAAWRD_ENRL_STATUS']},
+      {name:'RLIBASE',desc:'Loan Origination Base',module:'loans',schema:'FAISMGR',fields:['RLIBASE_PIDM','RLIBASE_AIDY_CODE','RLIBASE_FUND_CODE','RLIBASE_SEQ_NO','RLIBASE_LOAN_TYPE','RLIBASE_ORIG_STAT','RLIBASE_ORIG_AMT','RLIBASE_CERT_AMT','RLIBASE_BORW_PIDM','RLIBASE_TERM_CODE_BEGIN','RLIBASE_TERM_CODE_END','RLIBASE_ACTIVITY_DATE','RLIBASE_SCHOOL_CODE','RLIBASE_PROCESS_DATE']},
+      {name:'RLILOAN',desc:'Loan Information Base',module:'loans',schema:'FAISMGR',fields:['RLILOAN_PIDM','RLILOAN_AIDY_CODE','RLILOAN_FUND_CODE','RLILOAN_SEQ_NO','RLILOAN_LOAN_TYPE','RLILOAN_LOAN_AMT','RLILOAN_GRADE_LEVEL','RLILOAN_ENRL_STATUS','RLILOAN_BORW_PIDM','RLILOAN_SSN','RLILOAN_ACTIVITY_DATE','RLILOAN_ANTICIPATED_COMPL_DATE','RLILOAN_PROGRAM_LENGTH']},
+      {name:'RLOBORW',desc:'Loan Borrower Information',module:'loans',schema:'FAISMGR',fields:['RLOBORW_PIDM','RLOBORW_AIDY_CODE','RLOBORW_FUND_CODE','RLOBORW_SEQ_NO','RLOBORW_BORW_PIDM','RLOBORW_BORW_SSN','RLOBORW_BORW_LAST_NAME','RLOBORW_BORW_FIRST_NAME','RLOBORW_BORW_MI','RLOBORW_BORW_ADDR1','RLOBORW_BORW_CITY','RLOBORW_BORW_STAT','RLOBORW_BORW_ZIP','RLOBORW_BORW_PHONE','RLOBORW_ACTIVITY_DATE']},
+      {name:'RLADISB',desc:'Loan Disbursement Summary',module:'loans',schema:'FAISMGR',fields:['RLADISB_PIDM','RLADISB_AIDY_CODE','RLADISB_FUND_CODE','RLADISB_SEQ_NO','RLADISB_DISB_NBR','RLADISB_DISB_AMT','RLADISB_DISB_DATE','RLADISB_DISB_STATUS','RLADISB_NET_AMT','RLADISB_FEES_AMT','RLADISB_ACTIVITY_DATE']},
+      {name:'RORLWDW',desc:'Loan Withdrawal',module:'loans',schema:'FAISMGR',fields:['RORLWDW_PIDM','RORLWDW_TERM_CODE','RORLWDW_WITHDRAW_DATE','RORLWDW_RETURN_AMT','RORLWDW_WITHDRAW_REASON','RORLWDW_ACTIVITY_DATE']},
+      // New Loan tables
+      {name:'RLADBOR',desc:'Loan Borrower Base',module:'loans',schema:'FAISMGR',fields:['RLADBOR_PIDM','RLADBOR_AIDY_CODE','RLADBOR_FUND_CODE','RLADBOR_SEQ_NO','RLADBOR_BORW_PIDM','RLADBOR_BORW_SSN','RLADBOR_BORW_LAST_NAME','RLADBOR_BORW_FIRST_NAME','RLADBOR_BORW_MI','RLADBOR_BORW_ADDR1','RLADBOR_BORW_ADDR2','RLADBOR_BORW_CITY','RLADBOR_BORW_STATE','RLADBOR_BORW_ZIP','RLADBOR_BORW_PHONE','RLADBOR_BORW_DOB','RLADBOR_BORW_DRIVER_LIC','RLADBOR_BORW_DRIVER_STATE','RLADBOR_ACTIVITY_DATE']},
+      {name:'RLRALGR',desc:'Loan Aggregates',module:'loans',schema:'FAISMGR',fields:['RLRALGR_PIDM','RLRALGR_AIDY_CODE','RLRALGR_FUND_CODE','RLRALGR_LOAN_TYPE','RLRALGR_SUBSIDIZED_AMT','RLRALGR_UNSUBSIDIZED_AMT','RLRALGR_PLUS_AMT','RLRALGR_COMBINED_AMT','RLRALGR_COMBINED_OUTSTAND','RLRALGR_ACTIVITY_DATE']},
+      {name:'RLRTLOG',desc:'Loan Transaction Log',module:'loans',schema:'FAISMGR',fields:['RLRTLOG_PIDM','RLRTLOG_AIDY_CODE','RLRTLOG_FUND_CODE','RLRTLOG_SEQ_NO','RLRTLOG_TRANS_TYPE','RLRTLOG_TRANS_DATE','RLRTLOG_TRANS_AMT','RLRTLOG_TRANS_STATUS','RLRTLOG_BATCH_NO','RLRTLOG_ACTIVITY_DATE','RLRTLOG_RESPONSE_CODE','RLRTLOG_RESPONSE_DATE']},
+      {name:'RLOREFR',desc:'Loan Referral',module:'loans',schema:'FAISMGR',fields:['RLOREFR_PIDM','RLOREFR_AIDY_CODE','RLOREFR_FUND_CODE','RLOREFR_SEQ_NO','RLOREFR_REFR_TYPE','RLOREFR_REFR_DATE','RLOREFR_REFR_STATUS','RLOREFR_ACTIVITY_DATE']},
+      {name:'RLRSTMP',desc:'Loan Stamp',module:'loans',schema:'FAISMGR',fields:['RLRSTMP_PIDM','RLRSTMP_AIDY_CODE','RLRSTMP_FUND_CODE','RLRSTMP_SEQ_NO','RLRSTMP_STAMP_IND','RLRSTMP_STAMP_DATE','RLRSTMP_ACTIVITY_DATE']},
+      // ===== HR / PAYROLL =====
+      {name:'PEBEMPL',desc:'Employee Base',module:'hr',schema:'PAYROLL',fields:['PEBEMPL_PIDM','PEBEMPL_ECLS_CODE','PEBEMPL_EMPL_STATUS','PEBEMPL_EMPL_DATE','PEBEMPL_COAS_CODE_DIST','PEBEMPL_ORGN_CODE_DIST','PEBEMPL_FIRST_HIRE_DATE','PEBEMPL_ACTIVITY_DATE','PEBEMPL_USER','PEBEMPL_TERM_DATE']},
+      {name:'NBRJOBS',desc:'Job Base (Position/Assignment)',module:'hr',schema:'PAYROLL',fields:['NBRJOBS_PIDM','NBRJOBS_POSN','NBRJOBS_SUFF','NBRJOBS_EFF_DATE','NBRJOBS_STATUS','NBRJOBS_ECLS_CODE','NBRJOBS_ORGN_CODE_TS','NBRJOBS_ACTIVITY_DATE','NBRJOBS_SAL_TABLE','NBRJOBS_SAL_GRADE','NBRJOBS_SAL_STEP','NBRJOBS_ANNUAL_SALARY','NBRJOBS_HRS_PER_PAY']},
+      {name:'NBREJOB',desc:'Employee Job History',module:'hr',schema:'PAYROLL',fields:['NBREJOB_PIDM','NBREJOB_POSN','NBREJOB_SUFF','NBREJOB_EFF_DATE','NBREJOB_CHANGE_REASON','NBREJOB_STATUS','NBREJOB_ACTIVITY_DATE','NBREJOB_USER']},
+      {name:'PHREHIS',desc:'Payroll History',module:'hr',schema:'PAYROLL',fields:['PHREHIS_PIDM','PHREHIS_YEAR','PHREHIS_PICT_CODE','PHREHIS_PAYNO','PHREHIS_GROSS','PHREHIS_NETPAY','PHREHIS_DEDNS','PHREHIS_SEQ_NO','PHREHIS_ACTIVITY_DATE','PHREHIS_CHECK_DATE']},
+      {name:'NBBPOSN',desc:'Position Base',module:'hr',schema:'PAYROLL',fields:['NBBPOSN_POSN','NBBPOSN_DESC','NBBPOSN_STATUS','NBBPOSN_ECLS_CODE','NBBPOSN_ORGN_CODE','NBBPOSN_COAS_CODE','NBBPOSN_POSN_BEGIN_DATE','NBBPOSN_POSN_END_DATE','NBBPOSN_BUDGET_AMT','NBBPOSN_POSN_TYPE','NBBPOSN_ACTIVITY_DATE']},
+      {name:'PTRBDCA',desc:'Benefit/Deduction Catalog',module:'hr',schema:'PAYROLL',fields:['PTRBDCA_CODE','PTRBDCA_DESC','PTRBDCA_TYPE_IND','PTRBDCA_EFF_DATE','PTRBDCA_TERM_DATE','PTRBDCA_ACTIVITY_DATE']},
+      {name:'PHRDEDN',desc:'Payroll Deductions',module:'hr',schema:'PAYROLL',fields:['PHRDEDN_PIDM','PHRDEDN_YEAR','PHRDEDN_PICT_CODE','PHRDEDN_PAYNO','PHRDEDN_SEQ_NO','PHRDEDN_BDCA_CODE','PHRDEDN_EMPLOYEE_AMT','PHRDEDN_EMPLOYER_AMT','PHRDEDN_ACTIVITY_DATE','PHRDEDN_STATUS_IND']},
+      {name:'PHRHIST',desc:'Payroll History Summary',module:'hr',schema:'PAYROLL',fields:['PHRHIST_PIDM','PHRHIST_YEAR','PHRHIST_PICT_CODE','PHRHIST_PAYNO','PHRHIST_SEQ_NO','PHRHIST_GROSS','PHRHIST_NETPAY','PHRHIST_DISP','PHRHIST_CHECK_DATE','PHRHIST_ADJS_DATE','PHRHIST_ADJS_SEQ_NO','PHRHIST_ADJ_BY_DATE','PHRHIST_ADJ_BY_SEQ_NO','PHRHIST_ACTIVITY_DATE']},
+      {name:'NBRJLBD',desc:'Job Labor Distribution',module:'hr',schema:'PAYROLL',fields:['NBRJLBD_PIDM','NBRJLBD_POSN','NBRJLBD_SUFF','NBRJLBD_EFF_DATE','NBRJLBD_COAS_CODE','NBRJLBD_FUND_CODE','NBRJLBD_ORGN_CODE','NBRJLBD_ACCT_CODE','NBRJLBD_PROG_CODE','NBRJLBD_ACTV_CODE','NBRJLBD_PERCENT','NBRJLBD_ACTIVITY_DATE']},
+      {name:'NHRDIST',desc:'Pay Distribution History',module:'hr',schema:'PAYROLL',fields:['NHRDIST_PIDM','NHRDIST_YEAR','NHRDIST_PICT_CODE','NHRDIST_PAYNO','NHRDIST_SEQ_NO','NHRDIST_COAS_CODE','NHRDIST_FUND_CODE','NHRDIST_ORGN_CODE','NHRDIST_ACCT_CODE','NHRDIST_PROG_CODE','NHRDIST_AMOUNT','NHRDIST_ACTIVITY_DATE']},
+      {name:'PTRCALN',desc:'Payroll Calendar',module:'hr',schema:'PAYROLL',fields:['PTRCALN_PICT_CODE','PTRCALN_PAYNO','PTRCALN_YEAR','PTRCALN_START_DATE','PTRCALN_END_DATE','PTRCALN_CHECK_DATE','PTRCALN_DEFER_DATE','PTRCALN_STATUS','PTRCALN_ACTIVITY_DATE']},
+      {name:'PXAREPT',desc:'Tax Reporting Rules',module:'hr',schema:'PAYROLL',fields:['PXAREPT_BOX_CODE','PXAREPT_BDCA_CODE','PXAREPT_TAX_YEAR','PXAREPT_TYPE_IND','PXAREPT_DESCRIPTION','PXAREPT_ACTIVITY_DATE']},
+      {name:'PWVEMPL',desc:'Employee Pay View',module:'hr',schema:'PAYROLL',fields:['PWVEMPL_PIDM','PWVEMPL_LAST_NAME','PWVEMPL_FIRST_NAME','PWVEMPL_MI','PWVEMPL_EMPL_STATUS','PWVEMPL_ECLS_CODE','PWVEMPL_MAIL_STATE','PWVEMPL_ORGN_CODE','PWVEMPL_POSN']},
+      // New HR tables
+      {name:'PPREXTR',desc:'Payroll Extraction',module:'hr',schema:'PAYROLL',fields:['PPREXTR_PIDM','PPREXTR_YEAR','PPREXTR_PICT_CODE','PPREXTR_PAYNO','PPREXTR_SEQ_NO','PPREXTR_COAS_CODE','PPREXTR_FUND_CODE','PPREXTR_ORGN_CODE','PPREXTR_ACCT_CODE','PPREXTR_PROG_CODE','PPREXTR_AMOUNT','PPREXTR_HOURS','PPREXTR_ACTIVITY_DATE']},
+      {name:'PHRHDED',desc:'Header Deduction',module:'hr',schema:'PAYROLL',fields:['PHRHDED_PIDM','PHRHDED_YEAR','PHRHDED_PICT_CODE','PHRHDED_PAYNO','PHRHDED_SEQ_NO','PHRHDED_BDCA_CODE','PHRHDED_TYPE_IND','PHRHDED_AMOUNT','PHRHDED_ACTIVITY_DATE']},
+      {name:'PERADDR',desc:'Employee Address',module:'hr',schema:'PAYROLL',fields:['PERADDR_PIDM','PERADDR_ATYP_CODE','PERADDR_SEQNO','PERADDR_STREET_LINE1','PERADDR_STREET_LINE2','PERADDR_CITY','PERADDR_STAT_CODE','PERADDR_ZIP','PERADDR_NATN_CODE','PERADDR_ACTIVITY_DATE']},
+      {name:'PERTELE',desc:'Employee Telephone',module:'hr',schema:'PAYROLL',fields:['PERTELE_PIDM','PERTELE_TELE_CODE','PERTELE_AREA_CODE','PERTELE_PHONE_NUMBER','PERTELE_ACTIVITY_DATE']},
+      {name:'NBAJOBS',desc:'Job Assignment Header',module:'hr',schema:'PAYROLL',fields:['NBAJOBS_PIDM','NBAJOBS_POSN','NBAJOBS_SUFF','NBAJOBS_EFF_DATE','NBAJOBS_TITLE','NBAJOBS_ACTIVITY_DATE','NBAJOBS_CHANGE_REASON']},
+      {name:'NBRJPDF',desc:'Job Salary/Pay Distribution',module:'hr',schema:'PAYROLL',fields:['NBRJPDF_PIDM','NBRJPDF_POSN','NBRJPDF_SUFF','NBRJPDF_EFF_DATE','NBRJPDF_BDCA_CODE','NBRJPDF_AMOUNT','NBRJPDF_ACTIVITY_DATE']},
+      {name:'PTRBDPR',desc:'Benefit/Deduction Employee Link',module:'hr',schema:'PAYROLL',fields:['PTRBDPR_PIDM','PTRBDPR_BDCA_CODE','PTRBDPR_BEGIN_DATE','PTRBDPR_END_DATE','PTRBDPR_STATUS_IND','PTRBDPR_ACTIVITY_DATE']},
+      {name:'PEBEMPL_V',desc:'Employee View',module:'hr',schema:'PAYROLL',fields:['PEBEMPL_PIDM','PEBEMPL_ID','PEBEMPL_LAST_NAME','PEBEMPL_FIRST_NAME','PEBEMPL_MI','PEBEMPL_EMPL_STATUS','PEBEMPL_ECLS_CODE','PEBEMPL_EMPL_DATE']},
+      {name:'PTVECLS',desc:'Employee Class Validation',module:'hr',schema:'PAYROLL',fields:['PTVECLS_CODE','PTVECLS_DESC','PTVECLS_ACTIVITY_DATE']},
+      {name:'PTVDEPT',desc:'HR Department Validation',module:'hr',schema:'PAYROLL',fields:['PTVDEPT_CODE','PTVDEPT_DESC','PTVDEPT_ACTIVITY_DATE']},
+      {name:'PTRELIN',desc:'Employee Leave Information',module:'hr',schema:'PAYROLL',fields:['PTRELIN_PIDM','PTRELIN_LEAV_CODE','PTRELIN_BEGIN_DATE','PTRELIN_END_DATE','PTRELIN_RETURN_DATE','PTRELIN_ACTIVITY_DATE']},
+      {name:'PTRLHST',desc:'Leave History',module:'hr',schema:'PAYROLL',fields:['PTRLHST_PIDM','PTRLHST_LEAV_CODE','PTRLHST_YEAR','PTRLHST_PICT_CODE','PTRLHST_PAYNO','PTRLHST_HOURS_TAKEN','PTRLHST_HOURS_ACCRUED','PTRLHST_BALANCE','PTRLHST_ACTIVITY_DATE']},
+      // ===== ACCOUNTS RECEIVABLE =====
+      {name:'TBRACCD',desc:'AR Charge/Credit Detail',module:'ar',schema:'TGRSMGR',fields:['TBRACCD_PIDM','TBRACCD_TERM_CODE','TBRACCD_DETAIL_CODE','TBRACCD_AMOUNT','TBRACCD_DATE','TBRACCD_TRANS_NO','TBRACCD_DESC','TBRACCD_USER','TBRACCD_ACTIVITY_DATE']},
+      {name:'TBRRFND',desc:'Refund Header',module:'ar',schema:'TGRSMGR',fields:['TBRRFND_PIDM','TBRRFND_TERM_CODE','TBRRFND_CHECK_NO','TBRRFND_AMOUNT','TBRRFND_ACTIVITY_DATE','TBRRFND_REFUND_DATE']},
+      {name:'TBRMISC',desc:'Miscellaneous Charges',module:'ar',schema:'TGRSMGR',fields:['TBRMISC_PIDM','TBRMISC_DETAIL_CODE','TBRMISC_AMOUNT','TBRMISC_DATE','TBRMISC_ACTIVITY_DATE']},
+      {name:'TTVDETC',desc:'Detail Code Validation',module:'ar',schema:'TGRSMGR',fields:['TTVDETC_CODE','TTVDETC_DESC','TTVDETC_TYPE_IND','TTVDETC_CATEGORY','TTVDETC_ACTIVITY_DATE']},
+      {name:'TBRACCT',desc:'AR Account Balance',module:'ar',schema:'TGRSMGR',fields:['TBRACCT_PIDM','TBRACCT_TERM_CODE','TBRACCT_BALANCE','TBRACCT_ACTIVITY_DATE','TBRACCT_EXP_BALANCE']},
+      {name:'TGRCPRF',desc:'Customer Profile',module:'ar',schema:'TGRSMGR',fields:['TGRCPRF_PIDM','TGRCPRF_CPRF_CODE','TGRCPRF_BILL_IND','TGRCPRF_STMT_IND','TGRCPRF_COLLECT_IND','TGRCPRF_ACTIVITY_DATE']},
+      {name:'TBBEXPT',desc:'Exemption Table',module:'ar',schema:'TGRSMGR',fields:['TBBEXPT_PIDM','TBBEXPT_TERM_CODE','TBBEXPT_EXPT_CODE','TBBEXPT_AMOUNT','TBBEXPT_FROM_DATE','TBBEXPT_TO_DATE','TBBEXPT_ACTIVITY_DATE']},
+      // New AR tables
+      {name:'TBRCPAY',desc:'Customer Payments',module:'ar',schema:'TGRSMGR',fields:['TBRCPAY_PIDM','TBRCPAY_TERM_CODE','TBRCPAY_DETAIL_CODE','TBRCPAY_AMOUNT','TBRCPAY_DATE','TBRCPAY_TRANS_NO','TBRCPAY_ACTIVITY_DATE']},
+      {name:'TBRPLAN',desc:'Payment Plan',module:'ar',schema:'TGRSMGR',fields:['TBRPLAN_PIDM','TBRPLAN_TERM_CODE','TBRPLAN_PLAN_NO','TBRPLAN_PLAN_AMT','TBRPLAN_BALANCE','TBRPLAN_STATUS_IND','TBRPLAN_ACTIVITY_DATE']},
+      {name:'TBRSPON',desc:'Sponsor/Third Party',module:'ar',schema:'TGRSMGR',fields:['TBRSPON_PIDM','TBRSPON_TERM_CODE','TBRSPON_SPON_CODE','TBRSPON_APPROVED_AMT','TBRSPON_APPLIED_AMT','TBRSPON_ACTIVITY_DATE']},
+      {name:'TTVEXPT',desc:'Exemption Type Validation',module:'ar',schema:'TGRSMGR',fields:['TTVEXPT_CODE','TTVEXPT_DESC','TTVEXPT_ACTIVITY_DATE']},
+      {name:'TBRACPF',desc:'Customer Profile',module:'ar',schema:'TGRSMGR',fields:['TBRACPF_PIDM','TBRACPF_COLL_IND','TBRACPF_STMT_IND','TBRACPF_BILL_IND','TBRACPF_ACTIVITY_DATE']},
+      // ===== VALIDATION =====
+      {name:'STVTERM',desc:'Term Validation',module:'validation',schema:'SATURN',fields:['STVTERM_CODE','STVTERM_DESC','STVTERM_START_DATE','STVTERM_END_DATE','STVTERM_FA_PROC_YR','STVTERM_ACTIVITY_DATE']},
+      {name:'STVMAJR',desc:'Major Validation',module:'validation',schema:'SATURN',fields:['STVMAJR_CODE','STVMAJR_DESC','STVMAJR_ACTIVITY_DATE']},
+      {name:'STVDEPT',desc:'Department Validation',module:'validation',schema:'SATURN',fields:['STVDEPT_CODE','STVDEPT_DESC','STVDEPT_ACTIVITY_DATE']},
+      {name:'STVCOLL',desc:'College Validation',module:'validation',schema:'SATURN',fields:['STVCOLL_CODE','STVCOLL_DESC','STVCOLL_ACTIVITY_DATE']},
+      {name:'STVLEVL',desc:'Level Validation',module:'validation',schema:'SATURN',fields:['STVLEVL_CODE','STVLEVL_DESC','STVLEVL_ACTIVITY_DATE']},
+      {name:'STVSCHD',desc:'Schedule Type Validation',module:'validation',schema:'SATURN',fields:['STVSCHD_CODE','STVSCHD_DESC','STVSCHD_ACTIVITY_DATE']},
+      {name:'STVSTYP',desc:'Student Type Validation',module:'validation',schema:'SATURN',fields:['STVSTYP_CODE','STVSTYP_DESC','STVSTYP_ACTIVITY_DATE']},
+      {name:'STVRSTS',desc:'Registration Status Validation',module:'validation',schema:'SATURN',fields:['STVRSTS_CODE','STVRSTS_DESC','STVRSTS_ACTIVITY_DATE','STVRSTS_VOICE_TYPE','STVRSTS_WAIT_IND']},
+      {name:'STVDEGC',desc:'Degree Code Validation',module:'validation',schema:'SATURN',fields:['STVDEGC_CODE','STVDEGC_DESC','STVDEGC_ACTIVITY_DATE']},
+      {name:'STVETHN',desc:'Ethnicity Validation',module:'validation',schema:'SATURN',fields:['STVETHN_CODE','STVETHN_DESC','STVETHN_ACTIVITY_DATE']},
+      {name:'STVADMT',desc:'Admissions Type Validation',module:'validation',schema:'SATURN',fields:['STVADMT_CODE','STVADMT_DESC','STVADMT_ACTIVITY_DATE']},
+      {name:'STVAPDC',desc:'Admissions Decision Code',module:'validation',schema:'SATURN',fields:['STVAPDC_CODE','STVAPDC_DESC','STVAPDC_ACTIVITY_DATE']},
+      {name:'STVAPST',desc:'Application Status Validation',module:'validation',schema:'SATURN',fields:['STVAPST_CODE','STVAPST_DESC','STVAPST_ACTIVITY_DATE']},
+      {name:'STVDEGS',desc:'Degree Status Validation',module:'validation',schema:'SATURN',fields:['STVDEGS_CODE','STVDEGS_DESC','STVDEGS_ACTIVITY_DATE']},
+      {name:'STVCAMP',desc:'Campus Validation',module:'validation',schema:'SATURN',fields:['STVCAMP_CODE','STVCAMP_DESC','STVCAMP_ACTIVITY_DATE']},
+      {name:'STVSUBJ',desc:'Subject Code Validation',module:'validation',schema:'SATURN',fields:['STVSUBJ_CODE','STVSUBJ_DESC','STVSUBJ_ACTIVITY_DATE']},
+      {name:'STVSBGI',desc:'High School/Institution Code Validation',module:'validation',schema:'SATURN',fields:['STVSBGI_CODE','STVSBGI_DESC','STVSBGI_STATE_IND','STVSBGI_ACTIVITY_DATE']},
+      {name:'STVTESC',desc:'Test Score Type Validation',module:'validation',schema:'SATURN',fields:['STVTESC_CODE','STVTESC_DESC','STVTESC_ACTIVITY_DATE']},
+      {name:'STVNATN',desc:'Nation Code Validation',module:'validation',schema:'SATURN',fields:['STVNATN_CODE','STVNATN_DESC','STVNATN_SEVIS_EQUIV','STVNATN_ACTIVITY_DATE']},
+      {name:'STVRATE',desc:'Tuition Rate Code Validation',module:'validation',schema:'SATURN',fields:['STVRATE_CODE','STVRATE_DESC','STVRATE_ACTIVITY_DATE']},
+      {name:'STVRESD',desc:'Residency Code Validation',module:'validation',schema:'SATURN',fields:['STVRESD_CODE','STVRESD_DESC','STVRESD_ACTIVITY_DATE']},
+      {name:'STVSTAT',desc:'State/Province Code Validation',module:'validation',schema:'SATURN',fields:['STVSTAT_CODE','STVSTAT_DESC','STVSTAT_ACTIVITY_DATE']},
+      {name:'STVHLDD',desc:'Hold Type Validation',module:'validation',schema:'SATURN',fields:['STVHLDD_CODE','STVHLDD_DESC','STVHLDD_REG_HOLD_IND','STVHLDD_TRANS_HOLD_IND','STVHLDD_GRAD_HOLD_IND','STVHLDD_ACTIVITY_DATE']},
+      // New validation tables
+      {name:'STVSSTS',desc:'Student Standing Status Validation',module:'validation',schema:'SATURN',fields:['STVSSTS_CODE','STVSSTS_DESC','STVSSTS_ACTIVITY_DATE']},
+      {name:'STVASTD',desc:'Academic Standing Validation',module:'validation',schema:'SATURN',fields:['STVASTD_CODE','STVASTD_DESC','STVASTD_ACTIVITY_DATE']},
+      {name:'STVBLDG',desc:'Building Code Validation',module:'validation',schema:'SATURN',fields:['STVBLDG_CODE','STVBLDG_DESC','STVBLDG_CAMP_CODE','STVBLDG_ACTIVITY_DATE']},
+      {name:'STVPTRM',desc:'Part of Term Validation',module:'validation',schema:'SATURN',fields:['STVPTRM_CODE','STVPTRM_DESC','STVPTRM_ACTIVITY_DATE']},
+      {name:'STVGMOD',desc:'Grading Mode Validation',module:'validation',schema:'SATURN',fields:['STVGMOD_CODE','STVGMOD_DESC','STVGMOD_ACTIVITY_DATE']},
+      // ===== ADVANCEMENT / ALUMNI =====
+      {name:'AGBCONS',desc:'Constituent Base',module:'advancement',schema:'ALUMNI',fields:['AGBCONS_PIDM','AGBCONS_CONS_STATUS','AGBCONS_CONS_TYPE','AGBCONS_GIVING_CLUB','AGBCONS_SOLICIT_IND','AGBCONS_MATCHING_IND','AGBCONS_ACTIVITY_DATE']},
+      {name:'AGRGIFT',desc:'Gift Record',module:'advancement',schema:'ALUMNI',fields:['AGRGIFT_PIDM','AGRGIFT_GIFT_SEQ_NO','AGRGIFT_GIFT_DATE','AGRGIFT_GIFT_AMT','AGRGIFT_GIFT_TYPE','AGRGIFT_FUND_CODE','AGRGIFT_MATCHING_IND','AGRGIFT_ACTIVITY_DATE','AGRGIFT_CAMPAIGN_CODE','AGRGIFT_APPEL_CODE']},
+      {name:'AGBPLDG',desc:'Pledge Base',module:'advancement',schema:'ALUMNI',fields:['AGBPLDG_PIDM','AGBPLDG_PLDG_SEQ_NO','AGBPLDG_PLDG_DATE','AGBPLDG_PLDG_AMT','AGBPLDG_BALANCE','AGBPLDG_PLDG_STATUS','AGBPLDG_FUND_CODE','AGBPLDG_CAMPAIGN_CODE','AGBPLDG_ACTIVITY_DATE']},
+      {name:'AGRCMEM',desc:'Committee Membership',module:'advancement',schema:'ALUMNI',fields:['AGRCMEM_PIDM','AGRCMEM_COMM_CODE','AGRCMEM_BEGIN_DATE','AGRCMEM_END_DATE','AGRCMEM_ROLE_CODE','AGRCMEM_ACTIVITY_DATE']},
+      {name:'AGBEVENT',desc:'Event Base',module:'advancement',schema:'ALUMNI',fields:['AGBEVENT_EVENT_CODE','AGBEVENT_DESC','AGBEVENT_EVENT_DATE','AGBEVENT_LOCATION','AGBEVENT_STATUS_IND','AGBEVENT_ACTIVITY_DATE']},
+      {name:'AGBATTR',desc:'Alumni Attribute',module:'advancement',schema:'ALUMNI',fields:['AGBATTR_PIDM','AGBATTR_ATTR_CODE','AGBATTR_BEGIN_DATE','AGBATTR_END_DATE','AGBATTR_ACTIVITY_DATE']},
+      // ===== POSITION CONTROL =====
+      {name:'NBRPLBD',desc:'Position Labor Distribution',module:'posctrl',schema:'PAYROLL',fields:['NBRPLBD_POSN','NBRPLBD_EFF_DATE','NBRPLBD_COAS_CODE','NBRPLBD_FUND_CODE','NBRPLBD_ORGN_CODE','NBRPLBD_ACCT_CODE','NBRPLBD_PROG_CODE','NBRPLBD_PERCENT','NBRPLBD_ACTIVITY_DATE']},
+      {name:'NBREPSC',desc:'Position Salary History',module:'posctrl',schema:'PAYROLL',fields:['NBREPSC_POSN','NBREPSC_SGRP_CODE','NBREPSC_SCLS_CODE','NBREPSC_EFF_DATE','NBREPSC_STEP','NBREPSC_SALARY','NBREPSC_ACTIVITY_DATE']},
+      {name:'NTRPCLS',desc:'Position Class',module:'posctrl',schema:'PAYROLL',fields:['NTRPCLS_PCLS_CODE','NTRPCLS_DESC','NTRPCLS_STATUS_IND','NTRPCLS_ECLS_CODE','NTRPCLS_ACTIVITY_DATE']},
+      {name:'NTVECLS',desc:'Employee Class for Position',module:'posctrl',schema:'PAYROLL',fields:['NTVECLS_CODE','NTVECLS_DESC','NTVECLS_ACTIVITY_DATE']},
+      {name:'NBBWRKD',desc:'Work Schedule',module:'posctrl',schema:'PAYROLL',fields:['NBBWRKD_POSN','NBBWRKD_EFF_DATE','NBBWRKD_HRS_PER_DAY','NBBWRKD_DAYS_PER_WEEK','NBBWRKD_WEEKS_PER_YEAR','NBBWRKD_ACTIVITY_DATE']}
+    ];
+
+    // ==================== API DATA ====================
+    const API_CATEGORIES = [
+      { key:'person', label:'Person & Identity', icon:'user', color:'#3b82f6', desc:'Person and identity management endpoints' },
+      { key:'student-academic', label:'Student Academic', icon:'graduation-cap', color:'#8b5cf6', desc:'Student academic programs, standings, and classifications' },
+      { key:'registration', label:'Registration & Sections', icon:'calendar-check', color:'#06b6d4', desc:'Course sections, registrations, and scheduling' },
+      { key:'finaid-api', label:'Financial Aid', icon:'hand-coins', color:'#f97316', desc:'Financial aid applications, awards, and funds' },
+      { key:'hr-api', label:'HR & Position Control', icon:'briefcase', color:'#ef4444', desc:'Employees, positions, benefits, and pay' },
+      { key:'finance-api', label:'Finance', icon:'landmark', color:'#22c55e', desc:'Accounting, funds, vendors, and GL transactions' },
+      { key:'ar-api', label:'Accounts Receivable', icon:'receipt', color:'#14b8a6', desc:'Student charges, payments, and AR types' },
+      { key:'config', label:'Configuration & System', icon:'settings', color:'#6b7280', desc:'System configuration and resource discovery' },
+      { key:'banner-catalog', label:'Banner API Catalog', icon:'library', color:'#f472b6', desc:'Official Banner APIs from Ellucian Customer Center (2,291 total)' }
+    ];
+
+    const API_ENDPOINTS = [
+      // PERSON & IDENTITY
+      {cat:'person',method:'GET',path:'/persons',desc:'Returns list of persons',ethos:'persons v12.3.0',maps:'SPRIDEN, SPBPERS',release:'GA',params:[{name:'offset',type:'int',req:false,desc:'Paging offset'},{name:'limit',type:'int',req:false,desc:'Max records (default 500)'},{name:'lastName',type:'string',req:false,desc:'Filter by last name'},{name:'firstName',type:'string',req:false,desc:'Filter by first name'}],sample:'{\n  <span class="json-key">"id"</span>: <span class="json-string">"d869bab3-9ef4-4c8e-b73c-cd7e8f3e5029"</span>,\n  <span class="json-key">"names"</span>: [{\n    <span class="json-key">"type"</span>: {<span class="json-key">"category"</span>: <span class="json-string">"personal"</span>},\n    <span class="json-key">"firstName"</span>: <span class="json-string">"John"</span>,\n    <span class="json-key">"lastName"</span>: <span class="json-string">"Smith"</span>\n  }],\n  <span class="json-key">"dateOfBirth"</span>: <span class="json-string">"1995-08-14"</span>\n}'},
+      {cat:'person',method:'GET',path:'/persons/{id}',desc:'Returns single person by GUID',ethos:'persons v12.3.0',maps:'SPRIDEN, SPBPERS',release:'GA',params:[{name:'id',type:'string',req:true,desc:'Person GUID'}]},
+      {cat:'person',method:'POST',path:'/persons',desc:'Create a new person record',ethos:'persons v12.3.0',maps:'SPRIDEN, SPBPERS',release:'GA',params:[]},
+      {cat:'person',method:'PUT',path:'/persons/{id}',desc:'Update an existing person',ethos:'persons v12.3.0',maps:'SPRIDEN',release:'GA',params:[{name:'id',type:'string',req:true,desc:'Person GUID'}]},
+      {cat:'person',method:'GET',path:'/person-holds',desc:'Returns holds on persons',ethos:'person-holds v6.0.0',maps:'GOBSEVS, SGRHOLD',release:'GA',params:[{name:'offset',type:'int',req:false,desc:'Paging offset'},{name:'limit',type:'int',req:false,desc:'Max records'},{name:'person.id',type:'string',req:false,desc:'Filter by person GUID'}]},
+      {cat:'person',method:'POST',path:'/person-holds',desc:'Create a hold on a person',ethos:'person-holds v6.0.0',maps:'GOBSEVS',release:'GA',params:[]},
+      {cat:'person',method:'DELETE',path:'/person-holds/{id}',desc:'Remove a hold',ethos:'person-holds v6.0.0',maps:'GOBSEVS',release:'GA',params:[{name:'id',type:'string',req:true,desc:'Hold GUID'}]},
+      {cat:'person',method:'GET',path:'/email-types',desc:'Validation list of email types',ethos:'email-types v6.0.0',maps:'GTVEMAL',release:'GA',params:[]},
+      {cat:'person',method:'GET',path:'/address-types',desc:'Validation list of address types',ethos:'address-types v6.0.0',maps:'STVATYP',release:'GA',params:[]},
+      {cat:'person',method:'GET',path:'/phone-types',desc:'Validation list of phone types',ethos:'phone-types v6.0.0',maps:'STVTELE',release:'GA',params:[]},
+      {cat:'person',method:'GET',path:'/gender-identities',desc:'Gender identity list',ethos:'gender-identities v1.0.0',maps:'GTVGNDR',release:'GA',params:[]},
+      {cat:'person',method:'GET',path:'/citizenship-statuses',desc:'Citizenship status list',ethos:'citizenship-statuses v1.0.0',maps:'STVCITZ',release:'GA',params:[]},
+      {cat:'person',method:'GET',path:'/visa-types',desc:'Visa type validation',ethos:'visa-types v1.0.0',maps:'GTVVTYP',release:'GA',params:[]},
+      // STUDENT ACADEMIC
+      {cat:'student-academic',method:'GET',path:'/students',desc:'Returns students',ethos:'students v16.0.0',maps:'SGBSTDN',release:'GA',params:[{name:'offset',type:'int',req:false,desc:'Paging offset'},{name:'limit',type:'int',req:false,desc:'Max records'}]},
+      {cat:'student-academic',method:'GET',path:'/student-academic-programs',desc:'Academic programs per student',ethos:'student-academic-programs v16.0.0',maps:'SGBSTDN, SORLCUR',release:'GA',params:[{name:'student.id',type:'string',req:false,desc:'Filter by student'}]},
+      {cat:'student-academic',method:'PUT',path:'/student-academic-programs/{id}',desc:'Update student program',ethos:'student-academic-programs v16.0.0',maps:'SORLCUR',release:'GA',params:[{name:'id',type:'string',req:true,desc:'Program GUID'}]},
+      {cat:'student-academic',method:'GET',path:'/academic-programs',desc:'Institution academic programs',ethos:'academic-programs v15.0.0',maps:'SMRPRGM',release:'GA',params:[]},
+      {cat:'student-academic',method:'GET',path:'/academic-levels',desc:'Academic levels list',ethos:'academic-levels v15.0.0',maps:'STVLEVL',release:'GA',params:[]},
+      {cat:'student-academic',method:'GET',path:'/academic-credentials',desc:'Degree/credential types',ethos:'academic-credentials v15.0.0',maps:'STVDEGC',release:'GA',params:[]},
+      {cat:'student-academic',method:'GET',path:'/academic-disciplines',desc:'Major/minor/concentration subjects',ethos:'academic-disciplines v15.0.0',maps:'STVMAJR',release:'GA',params:[]},
+      {cat:'student-academic',method:'GET',path:'/academic-standings',desc:'Academic standing codes',ethos:'academic-standings v1.0.0',maps:'STVASTD',release:'GA',params:[]},
+      {cat:'student-academic',method:'GET',path:'/student-grade-point-averages',desc:'GPA data per student',ethos:'student-grade-point-averages v1.0.0',maps:'SHRTGPA',release:'GA',params:[{name:'student.id',type:'string',req:false,desc:'Filter by student'}]},
+      {cat:'student-academic',method:'GET',path:'/student-classifications',desc:'Classification (FR, SO, JR, SR)',ethos:'student-classifications v7.0.0',maps:'STVSTYP',release:'GA',params:[]},
+      {cat:'student-academic',method:'GET',path:'/student-types',desc:'Student type validation',ethos:'student-types v1.0.0',maps:'STVSTYP',release:'GA',params:[]},
+      // REGISTRATION & SECTIONS
+      {cat:'registration',method:'GET',path:'/sections',desc:'Course sections',ethos:'sections v16.0.0',maps:'SSBSECT',release:'GA',params:[{name:'offset',type:'int',req:false,desc:'Paging offset'},{name:'limit',type:'int',req:false,desc:'Max records'}]},
+      {cat:'registration',method:'POST',path:'/sections',desc:'Create section',ethos:'sections v16.0.0',maps:'SSBSECT',release:'GA',params:[]},
+      {cat:'registration',method:'GET',path:'/section-registrations',desc:'Student registrations to sections',ethos:'section-registrations v16.0.0',maps:'SFRSTCR',release:'GA',params:[{name:'section.id',type:'string',req:false,desc:'Filter by section'}]},
+      {cat:'registration',method:'POST',path:'/section-registrations',desc:'Register student to section',ethos:'section-registrations v16.0.0',maps:'SFRSTCR',release:'GA',params:[]},
+      {cat:'registration',method:'DELETE',path:'/section-registrations/{id}',desc:'Drop student from section',ethos:'section-registrations v16.0.0',maps:'SFRSTCR',release:'GA',params:[{name:'id',type:'string',req:true,desc:'Registration GUID'}]},
+      {cat:'registration',method:'GET',path:'/courses',desc:'Course catalog',ethos:'courses v16.0.0',maps:'SCBCRSE',release:'GA',params:[]},
+      {cat:'registration',method:'GET',path:'/instructional-methods',desc:'Instructional method types',ethos:'instructional-methods v1.0.0',maps:'GTVINSM',release:'GA',params:[]},
+      {cat:'registration',method:'GET',path:'/academic-periods',desc:'Term/period list',ethos:'academic-periods v16.0.0',maps:'STVTERM',release:'GA',params:[]},
+      {cat:'registration',method:'GET',path:'/section-instructors',desc:'Instructor assignments to sections',ethos:'section-instructors v7.0.0',maps:'SIRASGN',release:'GA',params:[]},
+      {cat:'registration',method:'GET',path:'/grade-definitions',desc:'Grade scale entries',ethos:'grade-definitions v1.0.0',maps:'STVGRDE',release:'GA',params:[]},
+      {cat:'registration',method:'GET',path:'/student-transcript-grades',desc:'Transcript grade history',ethos:'student-transcript-grades v1.0.0',maps:'SHRTCKG',release:'GA',params:[{name:'student.id',type:'string',req:false,desc:'Filter by student'}]},
+      // FINANCIAL AID
+      {cat:'finaid-api',method:'GET',path:'/financial-aid-years',desc:'Aid year list',ethos:'financial-aid-years v8.0.0',maps:'ROBINST',release:'GA',params:[]},
+      {cat:'finaid-api',method:'GET',path:'/financial-aid-applications',desc:'FA applications/ISIR data',ethos:'financial-aid-applications v9.0.0',maps:'RCRAPP1',release:'GA',params:[{name:'applicant.id',type:'string',req:false,desc:'Filter by person'}]},
+      {cat:'finaid-api',method:'GET',path:'/financial-aid-awards',desc:'Award records per student',ethos:'financial-aid-awards v1.0.0',maps:'RPRAWRD',release:'GA',params:[{name:'student.id',type:'string',req:false,desc:'Filter by student'}]},
+      {cat:'finaid-api',method:'PUT',path:'/financial-aid-awards/{id}',desc:'Update award',ethos:'financial-aid-awards v1.0.0',maps:'RPRAWRD',release:'GA',params:[{name:'id',type:'string',req:true,desc:'Award GUID'}]},
+      {cat:'finaid-api',method:'GET',path:'/student-financial-aid-need-summaries',desc:'Need analysis summary',ethos:'student-financial-aid-need-summaries v1.0.0',maps:'RCRAPP2',release:'GA',params:[]},
+      {cat:'finaid-api',method:'GET',path:'/academic-progress-statuses',desc:'SAP statuses',ethos:'academic-progress-statuses v1.0.0',maps:'ROVSAPR',release:'GA',params:[]},
+      {cat:'finaid-api',method:'GET',path:'/financial-aid-funds',desc:'Financial aid fund list',ethos:'financial-aid-funds v1.0.0',maps:'RFRBASE',release:'GA',params:[]},
+      // HR & POSITION
+      {cat:'hr-api',method:'GET',path:'/employees',desc:'Employee list',ethos:'employees v12.0.0',maps:'PEBEMPL',release:'GA',params:[{name:'offset',type:'int',req:false,desc:'Paging offset'},{name:'limit',type:'int',req:false,desc:'Max records'}]},
+      {cat:'hr-api',method:'GET',path:'/positions',desc:'Position list',ethos:'positions v12.0.0',maps:'NBBPOSN',release:'GA',params:[]},
+      {cat:'hr-api',method:'GET',path:'/pay-scales',desc:'Pay scale/grade definitions',ethos:'pay-scales v1.0.0',maps:'PTRSALA',release:'GA',params:[]},
+      {cat:'hr-api',method:'GET',path:'/pay-classes',desc:'Pay class (ecls) list',ethos:'pay-classes v1.0.0',maps:'PTVECLS',release:'GA',params:[]},
+      {cat:'hr-api',method:'GET',path:'/employee-classifications',desc:'Employee class (ECLS) list',ethos:'employee-classifications v1.0.0',maps:'PTVECLS',release:'GA',params:[]},
+      {cat:'hr-api',method:'GET',path:'/benefits-deductions-types',desc:'Benefits/deduction types',ethos:'benefits-deductions-types v1.0.0',maps:'PTRBDCA',release:'GA',params:[]},
+      // FINANCE
+      {cat:'finance-api',method:'GET',path:'/accounting-codes',desc:'Chart of accounts components',ethos:'accounting-codes v1.0.0',maps:'FTVACCT',release:'GA',params:[]},
+      {cat:'finance-api',method:'GET',path:'/funds',desc:'Finance fund list',ethos:'funds v1.0.0',maps:'FTMFUND',release:'GA',params:[]},
+      {cat:'finance-api',method:'GET',path:'/grant-requests',desc:'Grant/contract requests',ethos:'grant-requests v1.0.0',maps:'FGBGRNT',release:'GA',params:[]},
+      {cat:'finance-api',method:'GET',path:'/vendors',desc:'Vendor list',ethos:'vendors v1.0.0',maps:'FPBVEND',release:'GA',params:[]},
+      {cat:'finance-api',method:'GET',path:'/general-ledger-transactions',desc:'GL transactions',ethos:'general-ledger-transactions v12.0.0',maps:'FGBTRND',release:'GA',params:[]},
+      // AR
+      {cat:'ar-api',method:'GET',path:'/student-charges',desc:'Student charges',ethos:'student-charges v16.0.0',maps:'TBRACCD',release:'GA',params:[{name:'student.id',type:'string',req:false,desc:'Filter by student'}]},
+      {cat:'ar-api',method:'POST',path:'/student-charges',desc:'Create a student charge',ethos:'student-charges v16.0.0',maps:'TBRACCD',release:'GA',params:[]},
+      {cat:'ar-api',method:'DELETE',path:'/student-charges/{id}',desc:'Reverse/remove a charge',ethos:'student-charges v16.0.0',maps:'TBRACCD',release:'GA',params:[{name:'id',type:'string',req:true,desc:'Charge GUID'}]},
+      {cat:'ar-api',method:'GET',path:'/student-payments',desc:'Student payment records',ethos:'student-payments v1.0.0',maps:'',release:'GA',params:[]},
+      // CONFIG
+      {cat:'config',method:'GET',path:'/resources',desc:'List all available Ethos API resources and versions',ethos:'resources v1.0.0',maps:'',release:'GA',params:[]},
+      {cat:'config',method:'GET',path:'/configuration-settings',desc:'Institution configuration values',ethos:'configuration-settings v1.0.0',maps:'GTVSDAX',release:'GA',params:[]},
+      // BANNER CATALOG (Official)
+      {cat:'banner-catalog',method:'POST',path:'/api/1098-t-tax-informations',desc:'1098-T Tax Information management',ethos:'1098-t-tax-informations v1.0.0',maps:'TBRTAXR',release:'GA',params:[]},
+      {cat:'banner-catalog',method:'GET',path:'/api/1098-t-tax-informations',desc:'Query 1098-T Tax Information records',ethos:'1098-t-tax-informations v1.0.0',maps:'TBRTAXR',release:'GA',params:[]},
+      {cat:'banner-catalog',method:'POST',path:'/api/1099-r-distribution-codes',desc:'1099-R Distribution Code management',ethos:'1099-r-distribution-codes v1.0.0',maps:'PTV1099',release:'GA',params:[]},
+      {cat:'banner-catalog',method:'GET',path:'/api/1099-r-distribution-codes',desc:'Query 1099-R Distribution Codes',ethos:'1099-r-distribution-codes v1.0.0',maps:'PTV1099',release:'GA',params:[]},
+      {cat:'banner-catalog',method:'POST',path:'/api/1099-reporting',desc:'1099 Reporting management',ethos:'1099-reporting v1.0.0',maps:'FGBTRND',release:'GA',params:[]},
+      {cat:'banner-catalog',method:'POST',path:'/api/2019-2020-applicant-override',desc:'2019-2020 Applicant Override',ethos:'2019-2020-applicant-override v1.0.0',maps:'RCRNAID',release:'Beta',params:[]},
+      {cat:'banner-catalog',method:'PUT',path:'/api/2019-2020-applicant-override/{id}',desc:'Update 2019-2020 Applicant Override',ethos:'2019-2020-applicant-override v1.0.0',maps:'RCRNAID',release:'Beta',params:[{name:'id',type:'string',req:true,desc:'Override GUID'}]},
+      {cat:'banner-catalog',method:'GET',path:'/api/2019-2020-applicant-override',desc:'Query 2019-2020 Applicant Override',ethos:'2019-2020-applicant-override v1.0.0',maps:'RCRNAID',release:'Beta',params:[]},
+      {cat:'banner-catalog',method:'POST',path:'/api/2019-2020-miscellaneous-results-inquiry',desc:'2019-2020 Miscellaneous Results Inquiry',ethos:'2019-2020-miscellaneous-results-inquiry v1.0.0',maps:'RCRAPP1',release:'Beta',params:[]},
+      {cat:'banner-catalog',method:'GET',path:'/api/2019-2020-miscellaneous-results-inquiry',desc:'Query 2019-2020 Misc Results',ethos:'2019-2020-miscellaneous-results-inquiry v1.0.0',maps:'RCRAPP1',release:'Beta',params:[]},
+      {cat:'banner-catalog',method:'POST',path:'/api/2019-2020-need-analysis',desc:'2019-2020 Need Analysis',ethos:'2019-2020-need-analysis v1.0.0',maps:'RCRAPP2',release:'Beta',params:[]},
+      {cat:'banner-catalog',method:'PUT',path:'/api/2019-2020-need-analysis/{id}',desc:'Update 2019-2020 Need Analysis',ethos:'2019-2020-need-analysis v1.0.0',maps:'RCRAPP2',release:'Beta',params:[{name:'id',type:'string',req:true,desc:'Need Analysis GUID'}]},
+      {cat:'banner-catalog',method:'GET',path:'/api/2019-2020-need-analysis',desc:'Query 2019-2020 Need Analysis',ethos:'2019-2020-need-analysis v1.0.0',maps:'RCRAPP2',release:'Beta',params:[]},
+      {cat:'banner-catalog',method:'POST',path:'/api/2019-2020-need-analysis-doc-verif-parent',desc:'2019-2020 Need Analysis Document Verification Parent',ethos:'2019-2020-need-analysis-doc-verif-parent v1.0.0',maps:'RCRAPP3',release:'Beta',params:[]},
+      {cat:'banner-catalog',method:'GET',path:'/api/2019-2020-need-analysis-doc-verif-parent',desc:'Query 2019-2020 Need Analysis Doc Verif Parent',ethos:'2019-2020-need-analysis-doc-verif-parent v1.0.0',maps:'RCRAPP3',release:'Beta',params:[]}
+    ];
+
+    const TOTAL_BANNER_APIS = 2291;
+
+    // ==================== STATE ====================
+    let activeModule = 'all';
+    let searchQuery = '';
+    let expandedCards = new Set();
+    let activeView = 'schema';
+    let activeApiCat = 'person';
+    let expandedApiCards = new Set();
+
+    // ==================== HELPERS ====================
+    function getModuleInfo(key) { return MODULES.find(m => m.key === key) || MODULES[0]; }
+    function getModuleCount(key) { return key === 'all' ? TABLES.length : TABLES.filter(t => t.module === key).length; }
+
+    function highlightText(text, query) {
+      if (!query) return escapeHtml(text);
+      const escaped = escapeHtml(text);
+      const escapedQuery = escapeHtml(query);
+      const regex = new RegExp('(' + escapedQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+      return escaped.replace(regex, '<span class="search-highlight">$1</span>');
+    }
+
+    function escapeHtml(str) { const d = document.createElement('div'); d.textContent = str; return d.innerHTML; }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'toast-anim bg-base-600 border border-base-400 text-txt-100 text-sm px-4 py-2.5 rounded-lg shadow-lg flex items-center gap-2';
+      toast.innerHTML = '<i data-lucide="check" class="w-4 h-4" style="color:#22c55e"></i>' + escapeHtml(message);
+      container.appendChild(toast);
+      if (typeof lucide !== "undefined" && typeof lucide.createIcons === "function") lucide.createIcons({ nodes: [toast] });
+      setTimeout(() => toast.remove(), 1800);
+    }
+
+    function copyToClipboard(text, msg) {
+      navigator.clipboard.writeText(text).then(() => showToast(msg || 'Copied!')).catch(() => showToast('Copy failed'));
+    }
+
+    function animateCounter(el, target, duration) {
+      const startTime = performance.now();
+      function tick(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        el.textContent = Math.round(target * eased);
+        if (progress < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    // ==================== RENDER SIDEBAR ====================
+    function renderSidebar() {
+      const containers = [document.getElementById('sidebar-filters'), document.getElementById('sidebar-filters-mobile')];
+      containers.forEach(container => {
+        if (!container) return;
+        container.innerHTML = '';
+        MODULES.forEach(mod => {
+          const count = getModuleCount(mod.key);
+          const isActive = activeModule === mod.key;
+          const btn = document.createElement('button');
+          btn.className = 'sidebar-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left min-h-[44px] ' + (isActive ? 'active' : '');
+          btn.style.cssText = isActive ? `border-left: 3px solid ${mod.color}; background: ${mod.bg}; padding-left: 9px;` : 'border-left: 3px solid transparent;';
+          btn.innerHTML = `<i data-lucide="${mod.icon}" class="w-4 h-4 shrink-0" style="color:${mod.color}"></i><span class="text-sm font-medium flex-1 ${isActive ? 'text-txt-100' : 'text-txt-300'}">${mod.label}</span><span class="text-[11px] font-mono px-2 py-0.5 rounded-md ${isActive ? 'text-txt-100' : 'text-txt-400'}" style="background:${isActive ? mod.bg : 'rgba(255,255,255,0.04)'}">${count}</span>`;
+          btn.addEventListener('click', () => {
+            activeModule = mod.key;
+            renderSidebar();
+            renderCards();
+            document.getElementById('mobile-sidebar-overlay').classList.add('hidden');
+          });
+          container.appendChild(btn);
+        });
+        if (typeof lucide !== "undefined" && typeof lucide.createIcons === "function") lucide.createIcons({ nodes: [container] });
+      });
+    }
+
+    // ==================== RENDER DB CARDS ====================
+    function renderCards() {
+      const grid = document.getElementById('cards-grid');
+      const emptyState = document.getElementById('empty-state');
+      const summary = document.getElementById('results-summary');
+      const countEl = document.getElementById('results-count');
+      grid.innerHTML = '';
+
+      let filtered = TABLES;
+      if (activeModule !== 'all') filtered = filtered.filter(t => t.module === activeModule);
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        filtered = filtered.filter(t => t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q) || t.fields.some(f => f.toLowerCase().includes(q)));
+      }
+
+      summary.classList.toggle('hidden', filtered.length === 0 && !searchQuery);
+      if (filtered.length > 0 || searchQuery) { summary.classList.remove('hidden'); countEl.textContent = filtered.length; }
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden'); emptyState.style.display = 'flex';
+        if (typeof lucide !== "undefined" && typeof lucide.createIcons === "function") lucide.createIcons({ nodes: [emptyState] });
+        return;
+      }
+      emptyState.classList.add('hidden'); emptyState.style.display = 'none';
+
+      filtered.forEach(table => {
+        const mod = getModuleInfo(table.module);
+        const isExpanded = expandedCards.has(table.name);
+        const isOfficial = OFFICIAL_TABLES.has(table.name);
+        const card = document.createElement('div');
+        card.className = 'rounded-xl border transition-all duration-200';
+        card.style.cssText = `background:#1a1d27; border-color: ${isExpanded ? mod.border : '#2a2d3e'};`;
+
+        card.innerHTML = `
+          <div class="table-header cursor-pointer p-4 flex items-start gap-3 group" data-table="${table.name}">
+            <div class="mt-0.5 shrink-0"><i data-lucide="${isExpanded ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4 text-txt-400 transition-transform"></i></div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-mono font-bold text-sm text-txt-100">${highlightText(table.name, searchQuery)}</span>
+                <button class="copy-icon p-1 rounded hover:bg-base-500/50 shrink-0" data-copy-name="${table.name}" title="Copy table name"><i data-lucide="clipboard" class="w-3.5 h-3.5 text-txt-400"></i></button>
+                ${isOfficial ? '<span class="official-badge">✓ Official</span>' : ''}
+              </div>
+              <p class="text-xs text-txt-400 mt-1">${highlightText(table.desc, searchQuery)}</p>
+              <div class="flex items-center gap-2 mt-2 flex-wrap">
+                <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md" style="background:${mod.bg}; color:${mod.color}; border: 1px solid ${mod.border}">${mod.label}</span>
+                <span class="text-[10px] font-mono text-txt-500 px-2 py-0.5 rounded-md bg-base-900/50">${table.schema}</span>
+                <span class="text-[10px] font-medium text-txt-400 px-2 py-0.5 rounded-md" style="background:rgba(255,255,255,0.04)"><i data-lucide="columns-3" class="w-3 h-3 inline -mt-0.5"></i> ${table.fields.length} fields</span>
+              </div>
+            </div>
+          </div>
+          <div class="card-expand ${isExpanded ? 'open' : ''}" data-expand="${table.name}">
+            <div class="px-4 pb-4 pt-0 border-t border-base-500/30 mt-0">
+              <div class="pt-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                ${table.fields.map(f => {
+                  const isPidm = f.endsWith('_PIDM');
+                  return `<div class="field-pill font-mono text-[11px] px-2.5 py-1.5 rounded-md ${isPidm ? 'border' : ''}" style="background:${isPidm ? 'rgba(59,130,246,0.08)' : 'rgba(255,255,255,0.03)'}; color:${isPidm ? '#60a5fa' : '#94a3b8'}; ${isPidm ? 'border-color:rgba(59,130,246,0.2)' : ''}">${highlightText(f, searchQuery)}</div>`;
+                }).join('')}
+              </div>
+              <div class="mt-3 flex gap-2 flex-wrap">
+                <button class="copy-sql-btn flex items-center gap-1.5 text-[11px] font-medium px-3 py-1.5 rounded-lg border transition-colors" style="background:rgba(59,130,246,0.08); border-color:rgba(59,130,246,0.2); color:#60a5fa;" data-sql-table="${table.name}"><i data-lucide="terminal" class="w-3.5 h-3.5"></i> Copy SQL</button>
+              </div>
+            </div>
+          </div>`;
+        grid.appendChild(card);
+      });
+
+      grid.querySelectorAll('.table-header').forEach(header => {
+        header.addEventListener('click', (e) => {
+          if (e.target.closest('[data-copy-name]')) return;
+          const tn = header.dataset.table;
+          expandedCards.has(tn) ? expandedCards.delete(tn) : expandedCards.add(tn);
+          renderCards();
+        });
+      });
+      grid.querySelectorAll('[data-copy-name]').forEach(btn => {
+        btn.addEventListener('click', (e) => { e.stopPropagation(); copyToClipboard(btn.dataset.copyName, 'Copied: ' + btn.dataset.copyName); });
+      });
+      grid.querySelectorAll('.copy-sql-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => { e.stopPropagation(); copyToClipboard('SELECT * FROM ' + btn.dataset.sqlTable + ';', 'SQL copied!'); });
+      });
+      if (typeof lucide !== "undefined" && typeof lucide.createIcons === "function") lucide.createIcons({ nodes: [grid] });
+    }
+
+    // ==================== API SIDEBAR ====================
+    function renderApiSidebar() {
+      const container = document.getElementById('api-sidebar-filters');
+      container.innerHTML = '';
+      API_CATEGORIES.forEach(cat => {
+        const isActive = activeApiCat === cat.key;
+        const count = API_ENDPOINTS.filter(e => e.cat === cat.key).length;
+        const btn = document.createElement('button');
+        btn.className = 'api-sidebar-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left min-h-[44px] ' + (isActive ? 'active' : '');
+        if (!isActive) btn.style.borderLeft = '3px solid transparent';
+        btn.innerHTML = `<i data-lucide="${cat.icon}" class="w-4 h-4 shrink-0" style="color:${cat.color}"></i><span class="text-sm font-medium flex-1 ${isActive ? 'text-txt-100' : 'text-txt-300'}">${cat.label}</span><span class="text-[11px] font-mono px-2 py-0.5 rounded-md ${isActive ? 'text-txt-100' : 'text-txt-400'}" style="background:rgba(255,255,255,0.04)">${count}</span>`;
+        btn.addEventListener('click', () => { activeApiCat = cat.key; renderApiSidebar(); renderApiCards(); });
+        container.appendChild(btn);
+      });
+      if (typeof lucide !== "undefined" && typeof lucide.createIcons === "function") lucide.createIcons({ nodes: [container] });
+    }
+
+    // ==================== RENDER API CARDS ====================
+    function renderApiCards() {
+      const catInfo = API_CATEGORIES.find(c => c.key === activeApiCat);
+      document.getElementById('api-category-title').textContent = catInfo.label;
+      const extraDesc = catInfo.key === 'banner-catalog' ? ' — Showing subset of ' + TOTAL_BANNER_APIS + ' total APIs' : '';
+      document.getElementById('api-category-desc').textContent = 'Ellucian Ethos REST API endpoints — ' + catInfo.desc + extraDesc;
+
+      let endpoints = API_ENDPOINTS.filter(e => e.cat === activeApiCat);
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        endpoints = endpoints.filter(e => e.path.toLowerCase().includes(q) || e.desc.toLowerCase().includes(q) || (e.maps && e.maps.toLowerCase().includes(q)) || e.ethos.toLowerCase().includes(q));
+      }
+
+      document.getElementById('api-results-count').textContent = endpoints.length;
+      const container = document.getElementById('api-cards');
+      const emptyApi = document.getElementById('api-empty');
+      container.innerHTML = '';
+
+      if (endpoints.length === 0) { emptyApi.classList.remove('hidden'); emptyApi.style.display = 'flex'; return; }
+      emptyApi.classList.add('hidden'); emptyApi.style.display = 'none';
+
+      endpoints.forEach((ep, idx) => {
+        const epId = ep.cat + '-' + idx;
+        const isExpanded = expandedApiCards.has(epId);
+        const methodClass = 'method-' + ep.method.toLowerCase();
+        const releaseClass = ep.release ? 'release-' + ep.release.toLowerCase() : '';
+        const card = document.createElement('div');
+        card.className = 'api-card';
+        let paramsHtml = '';
+        if (ep.params && ep.params.length > 0) {
+          paramsHtml = `<div class="mt-3"><div class="text-[10px] uppercase tracking-widest text-txt-500 font-semibold mb-2">Parameters</div><div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="border-b border-base-500/30"><th class="text-left py-1.5 px-2 text-txt-400 font-medium">Name</th><th class="text-left py-1.5 px-2 text-txt-400 font-medium">Type</th><th class="text-left py-1.5 px-2 text-txt-400 font-medium">Req</th><th class="text-left py-1.5 px-2 text-txt-400 font-medium">Description</th></tr></thead><tbody>${ep.params.map(p => `<tr class="border-b border-base-500/20"><td class="py-1.5 px-2 font-mono text-txt-200">${p.name}</td><td class="py-1.5 px-2 text-txt-400">${p.type}</td><td class="py-1.5 px-2">${p.req ? '<span class="text-red-400 font-semibold">Yes</span>' : '<span class="text-txt-500">No</span>'}</td><td class="py-1.5 px-2 text-txt-400">${p.desc}</td></tr>`).join('')}</tbody></table></div></div>`;
+        }
+        let sampleHtml = '';
+        if (ep.sample) {
+          sampleHtml = `<div class="mt-3"><div class="flex items-center justify-between mb-2"><span class="text-[10px] uppercase tracking-widest text-txt-500 font-semibold">Sample Response</span><button class="copy-sample-btn text-[10px] text-txt-400 hover:text-txt-200 flex items-center gap-1" data-sample-idx="${epId}"><i data-lucide="clipboard" class="w-3 h-3"></i> Copy</button></div><div class="code-block">${ep.sample}</div></div>`;
+        }
+
+        card.innerHTML = `
+          <div class="api-header cursor-pointer p-4 flex items-start gap-3" data-api-id="${epId}">
+            <div class="mt-0.5 shrink-0"><i data-lucide="${isExpanded ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4 text-txt-400"></i></div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="method-badge ${methodClass}">${ep.method}</span>
+                ${ep.release ? `<span class="release-badge ${releaseClass}">${ep.release}</span>` : ''}
+                <span class="font-mono text-sm text-txt-100">${highlightText(ep.path, searchQuery)}</span>
+              </div>
+              <p class="text-xs text-txt-400 mt-1.5">${highlightText(ep.desc, searchQuery)}</p>
+              <div class="flex items-center gap-2 mt-2 flex-wrap">
+                <span class="text-[10px] font-mono text-txt-500 px-2 py-0.5 rounded-md bg-base-900/50">${ep.ethos}</span>
+                ${ep.maps ? `<span class="text-[10px] font-medium px-2 py-0.5 rounded-md" style="background:rgba(59,130,246,0.08);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)">↔ ${ep.maps}</span>` : ''}
+              </div>
+            </div>
+          </div>
+          <div class="card-expand ${isExpanded ? 'open' : ''}" data-api-expand="${epId}">
+            <div class="px-4 pb-4 pt-0 border-t border-base-500/30">${paramsHtml}${sampleHtml}</div>
+          </div>`;
+        container.appendChild(card);
+      });
+
+      container.querySelectorAll('.api-header').forEach(header => {
+        header.addEventListener('click', (e) => {
+          if (e.target.closest('.copy-url-btn')) return;
+          const id = header.dataset.apiId;
+          expandedApiCards.has(id) ? expandedApiCards.delete(id) : expandedApiCards.add(id);
+          renderApiCards();
+        });
+      });
+      container.querySelectorAll('.copy-sample-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const codeBlock = btn.closest('.mt-3').querySelector('.code-block');
+          if (codeBlock) copyToClipboard(codeBlock.textContent, 'Sample JSON copied!');
+        });
+      });
+      if (typeof lucide !== "undefined" && typeof lucide.createIcons === "function") lucide.createIcons({ nodes: [container] });
+    }
+
+    // ==================== TAB SWITCHING ====================
+    function switchView(view) {
+      activeView = view;
+      document.getElementById('view-schema').style.display = view === 'schema' ? 'flex' : 'none';
+      document.getElementById('view-api').style.display = view === 'api' ? 'flex' : 'none';
+      document.querySelectorAll('.top-tab').forEach(tab => {
+        tab.classList.toggle('active-tab', tab.dataset.topTab === view);
+      });
+      if (view === 'api') { renderApiSidebar(); renderApiCards(); }
+    }
+
+    // ==================== INIT ====================
+    function init() {
+      renderSidebar();
+      renderCards();
+
+      const totalFields = TABLES.reduce((sum, t) => sum + t.fields.length, 0);
+      const moduleCount = MODULES.length - 1; // exclude 'all'
+      animateCounter(document.getElementById('stat-tables'), TABLES.length, 1200);
+      animateCounter(document.getElementById('stat-fields'), totalFields, 1400);
+      animateCounter(document.getElementById('stat-modules'), moduleCount, 800);
+      animateCounter(document.getElementById('stat-apis'), TOTAL_BANNER_APIS, 1600);
+
+      const stm = document.getElementById('stat-tables-m');
+      const sfm = document.getElementById('stat-fields-m');
+      const smm = document.getElementById('stat-modules-m');
+      const sam = document.getElementById('stat-apis-m');
+      if (stm) animateCounter(stm, TABLES.length, 1200);
+      if (sfm) animateCounter(sfm, totalFields, 1400);
+      if (smm) animateCounter(smm, moduleCount, 800);
+      if (sam) animateCounter(sam, TOTAL_BANNER_APIS, 1600);
+
+      document.getElementById('global-search').addEventListener('input', (e) => {
+        searchQuery = e.target.value.trim();
+        if (activeView === 'schema') renderCards();
+        else renderApiCards();
+      });
+
+      document.getElementById('pidm-toggle').addEventListener('click', () => {
+        const content = document.getElementById('pidm-content');
+        const chevron = document.getElementById('pidm-chevron');
+        content.classList.toggle('open');
+        chevron.style.transform = content.classList.contains('open') ? 'rotate(180deg)' : '';
+      });
+
+      document.getElementById('naming-toggle').addEventListener('click', () => {
+        const content = document.getElementById('naming-content');
+        const chevron = document.getElementById('naming-chevron');
+        content.classList.toggle('open');
+        chevron.style.transform = content.classList.contains('open') ? 'rotate(180deg)' : '';
+      });
+
+      document.getElementById('mobile-sidebar-btn').addEventListener('click', () => {
+        document.getElementById('mobile-sidebar-overlay').classList.remove('hidden');
+      });
+      document.getElementById('mobile-sidebar-close').addEventListener('click', () => {
+        document.getElementById('mobile-sidebar-overlay').classList.add('hidden');
+      });
+      document.getElementById('mobile-sidebar-backdrop').addEventListener('click', () => {
+        document.getElementById('mobile-sidebar-overlay').classList.add('hidden');
+      });
+
+      document.querySelectorAll('[data-top-tab]').forEach(tab => {
+        tab.addEventListener('click', () => switchView(tab.dataset.topTab));
+      });
+
+      renderApiSidebar();
+    }
+
+    init();
+    </script>
+</body>
+</html>
